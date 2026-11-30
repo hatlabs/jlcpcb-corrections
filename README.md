@@ -46,7 +46,7 @@ EasyEDA's data for each LCSC number is fetched once, about one request a second,
 | `--images DIR` | Write review images into `DIR` for the footprint and part pairs that need a look (see below) |
 | `--images-all` | With `--images`, draw every pair |
 
-The exit status is 0 when the run completes, whatever the verdicts; 1 when a file is missing or cannot be read, a reference is placed more than once, an EasyEDA request failed or fetching from EasyEDA stopped after repeated failures (the rows are still printed), `--write` could not write every value (the other files are still written), or the `--images` directory cannot be written (the rows are still printed); 2 for a usage error.
+The exit status is 0 when the run completes, whatever the verdicts; 1 when a file is missing or cannot be read, a reference is placed more than once, an EasyEDA request failed or fetching from EasyEDA stopped after repeated failures (the rows are still printed, and `--write` still writes the values of the parts that resolved), `--write` could not write every value (no file is written when one fails to parse back or changed on disk since the run read it; otherwise the files that can be written are), or the `--images` directory cannot be written (the rows are still printed); 2 for a usage error.
 
 ### Writing the fields
 
