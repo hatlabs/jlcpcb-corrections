@@ -288,7 +288,13 @@ def test_leds_take_jlcfootprints_polarity_result(resolved: Resolution) -> None:
         (-0.0004, 0.0004, 90, "0;0;90"),
         (0.0, -0.0, 0, ""),
         (0.0004, -0.0004, 0, ""),
-        (0.001, 0.0, 0, "0.001;0;0"),
+        # Offsets under the dead band are below pick-and-place accuracy: zero.
+        (0.001, 0.0, 0, ""),
+        (0.003, 0.0, 180, "0;0;180"),
+        (-0.049, 0.049, 90, "0;0;90"),
+        (0.087, -0.003, 0, "0.087;0;0"),
+        (0.05, -0.05, 0, "0.05;-0.05;0"),
+        (1.905, 0.0, 0, "1.905;0;0"),
     ],
 )
 def test_correction_format(x: float, y: float, rotation: int, expected: str) -> None:

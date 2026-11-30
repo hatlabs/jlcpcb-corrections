@@ -49,7 +49,10 @@ from ._vendor.jlcfootprint.worker import MAX_CONSECUTIVE_FAILURES, FetchWorker
 from .project import Part, Project
 from .schematic import Schematic, SymbolNode
 
-DECIMALS = 3  # millimetres to the micron
+DECIMALS = 3  # millimetres to the micron, so pitch fractions such as 1.905 stay exact
+# Offsets smaller than this are land-pattern noise below typical pick-and-place
+# accuracy (about 0.025 to 0.05 mm); they are written as zero.
+DEAD_BAND_MM = 0.05
 CACHE_DIRECTORY = "jlcpcb-corrections"
 
 
@@ -137,8 +140,11 @@ class Resolution:
 
 
 def format_correction(x: float, y: float, rotation: int) -> str:
-    """Return ``x;y;rotation`` with millimetres to three decimals, or "" for zero."""
-    offsets = [_millimetres(x), _millimetres(y)]
+    """Return ``x;y;rotation`` with millimetres to three decimals, or "" for zero.
+
+    Each offset under :data:`DEAD_BAND_MM` is written as zero.
+    """
+    offsets = [_millimetres(0.0 if abs(v) < DEAD_BAND_MM else v) for v in (x, y)]
     if offsets == ["0", "0"] and rotation % 360 == 0:
         return ""
     return ";".join(offsets + [str(rotation % 360)])
