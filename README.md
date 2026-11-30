@@ -14,12 +14,35 @@ uv tool install .
 
 ## Usage
 
-The command-line options are still being built. For now:
-
 ```bash
-jlcpcb-corrections --help
-jlcpcb-corrections --version
+jlcpcb-corrections my-board.kicad_pcb > corrections.tsv
 ```
+
+The board's root schematic is read from the same name with `.kicad_sch`; `--schematic PATH` names another. The same parts are checked that KiKit's `kikit fab jlcpcb` puts in its BOM and CPL: placed parts with an LCSC number.
+
+stdout carries only a TSV table, one row per checked part in natural reference order (R2 before R10):
+
+| Column | Content |
+| --- | --- |
+| `Reference` | The part's reference |
+| `JLCPCB_CORRECTION` | The value the field gets: the proposed correction for a green or yellow part, otherwise its current value, kept. Empty means no correction. The header carries the name given with `--corrections`. |
+| `Status` | jlcfootprint's `green`, `yellow`, `red` or `unknown`, or `conflict` when parts sharing one symbol get different values |
+| `Fit` | jlcfootprint's pad-fit grade, such as `fits`, `fits_larger_pads` or `count` |
+| `Notes` | jlcfootprint's notes; a kept value starts with the reason, such as `kept: red` or `kept: conflict with R12` |
+
+Progress, a summary (parts by status, how many values would change, conflicts) and the parts that are not checked go to stderr.
+
+EasyEDA's data for each LCSC number is fetched once, about one request a second, and kept in a cache file shared by every project, by default `jlcpcb-corrections/jlcfootprint-cache.db` under `$XDG_CACHE_HOME` or `~/.cache`. A first run on a board with a hundred distinct parts takes a few minutes; later runs read the cache.
+
+| Option | Effect |
+| --- | --- |
+| `--schematic PATH` | Root schematic, if not the board's name with `.kicad_sch` |
+| `--field NAME` | Symbol field holding the LCSC number (default `LCSC`); repeat it to try several, the first non-empty one wins, as in KiKit |
+| `--corrections NAME` | Symbol field holding the correction (default `JLCPCB_CORRECTION`) |
+| `--cache PATH` | Cache file to use instead of the default |
+| `--offline` | Use the cache only; parts it lacks are `unknown` |
+
+The exit status is 0 when the run completes, whatever the verdicts; 1 when a file is missing or cannot be read, a reference is placed more than once, or fetching from EasyEDA stopped after repeated failures (the rows are still printed); 2 for a usage error.
 
 ## KiKit version
 
