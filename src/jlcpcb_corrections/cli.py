@@ -159,8 +159,9 @@ def main(
     complete = not write or _write(
         resolution, project.schematic.files[0].path.parent, corrections, fields
     )
-    if resolution.fetch is not None and resolution.fetch.stopped is not None:
-        raise click.ClickException(resolution.fetch.stopped)
+    fetched = resolution.fetch
+    if fetched is not None and fetched.error is not None:
+        raise click.ClickException(fetched.error)
     if not complete:
         raise click.ClickException("not every field was written")
     if not drawn:

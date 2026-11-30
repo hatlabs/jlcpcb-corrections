@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 import os
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 
 import pytest
 
@@ -162,9 +162,11 @@ def test_a_part_easyeda_does_not_know_is_unknown(
     stranger = replace(the_part(halspa, "R15"), lcsc=UNKNOWN_TO_EASYEDA)
     project = replace(halspa, parts=[stranger])
 
-    [part] = resolve_project(project, cache, fetch=fetcher(RecordedEasyEda())).parts
+    resolution = resolve_project(project, cache, fetch=fetcher(RecordedEasyEda()))
+    [part] = resolution.parts
 
     assert (part.verdict.status, part.proposed) == ("unknown", None)
+    assert resolution.fetch is not None and resolution.fetch.failed == 0
     assert cache.status(UNKNOWN_TO_EASYEDA) == "none"
     assert cache.needs(UNKNOWN_TO_EASYEDA) == set(), "not asked again for 30 days"
 
@@ -181,9 +183,11 @@ def test_a_footprint_easyeda_lacks_leaves_its_parts_unknown_and_settled(
     )
     project = replace(halspa, parts=[the_part(halspa, "R15")])
 
-    [part] = resolve_project(project, cache, fetch=fetcher(network)).parts
+    resolution = resolve_project(project, cache, fetch=fetcher(network))
+    [part] = resolution.parts
 
     assert (part.verdict.status, part.proposed) == ("unknown", None)
+    assert resolution.fetch is not None and resolution.fetch.failed == 0
     assert cache.status("C25804") == "none"
     assert cache.needs("C25804") == set()
 
@@ -194,8 +198,10 @@ def test_a_symbol_served_unreadable_leaves_the_part_judged_by_its_pads(
     network = RecordedEasyEda(unreadable=[RecordedEasyEda().symbol_uuid("C25804")])
     project = replace(halspa, parts=[the_part(halspa, "R15")])
 
-    [part] = resolve_project(project, cache, fetch=fetcher(network)).parts
+    resolution = resolve_project(project, cache, fetch=fetcher(network))
+    [part] = resolution.parts
 
+    assert resolution.fetch is not None and resolution.fetch.failed == 0
     assert cache.needs("C25804") == set(), "the same answer would come again"
     assert part.record is not None and part.record.symbol_pins == []
     assert (part.verdict.status, part.proposed) == ("green", "")
@@ -214,7 +220,7 @@ def test_fetching_fills_the_cache_and_a_second_run_asks_nothing(
     assert first.requests == len(asked) == FIXTURE_REQUESTS
     assert asked[0].startswith("lookup ")
     assert sorted(asked[0].split()[1:]) == sorted(set(codes))
-    assert (first.stopped, second.requests) == (None, 0)
+    assert (first.stopped, first.failed, second.requests) == (None, 0, 0)
     assert network.requests == asked
     for code in set(codes):
         assert cache.needs(code) == set()
@@ -280,6 +286,53 @@ def test_a_failed_request_is_asked_again_on_the_next_run(
 
     assert healthy.requests == [f"document {healthy.symbol_uuid('C25804')}"]
     assert (part.verdict.status, part.proposed) == ("green", "")
+
+
+@pytest.mark.parametrize(
+    "failure, error",
+    [
+        (FINAL_HTTP_ERROR, f"HTTP {FINAL_HTTP_ERROR}"),
+        (ConnectionError("connection refused"), "network error: connection refused"),
+    ],
+    ids=["http-error", "connection-error"],
+)
+def test_a_failed_lookup_is_counted_with_its_error(
+    halspa: Project, cache: Cache, failure: Union[int, Exception], error: str
+) -> None:
+    network = RecordedEasyEda(failing_lookup=failure)
+
+    outcome = fetcher(network)(cache, [p.lcsc for p in halspa.parts])
+
+    assert (outcome.requests, outcome.failed, outcome.last_error) == (1, 1, error)
+    assert outcome.stopped is None
+    assert all(cache.needs(p.lcsc) == {"lookup"} for p in halspa.parts)
+
+
+@pytest.mark.parametrize("document", ["footprint", "symbol"])
+def test_a_failed_document_is_counted_with_its_error(
+    cache: Cache, document: str
+) -> None:
+    recorded = RecordedEasyEda()
+    uuid = (
+        recorded.puuid("C25804")
+        if document == "footprint"
+        else recorded.symbol_uuid("C25804")
+    )
+
+    outcome = fetcher(RecordedEasyEda(failing=[uuid]))(cache, ["C25804"])
+
+    assert (outcome.failed, outcome.last_error) == (1, f"HTTP {FINAL_HTTP_ERROR}")
+    assert outcome.stopped is None
+    assert cache.needs("C25804") == {document}
+
+
+def test_every_failed_request_is_counted(cache: Cache) -> None:
+    recorded = RecordedEasyEda()
+    failing = [recorded.puuid("C25804"), recorded.symbol_uuid("C9138")]
+
+    outcome = fetcher(RecordedEasyEda(failing=failing))(cache, ["C25804", "C9138"])
+
+    assert (outcome.failed, outcome.stopped) == (2, None)
 
 
 def test_a_tripped_breaker_leaves_the_rest_unknown_with_one_message(

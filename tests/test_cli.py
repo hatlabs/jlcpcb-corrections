@@ -22,6 +22,7 @@ from jlcpcb_corrections.write import WriteError
 
 from .helpers import OLD_NS, state
 from .recorded_easyeda import (
+    FINAL_HTTP_ERROR,
     HALSPA,
     READER,
     RecordedEasyEda,
@@ -644,6 +645,48 @@ def test_a_stopped_fetch_exits_1_after_printing_the_rows(
     assert "parts checked: 9 (green 0, yellow 0, red 0, unknown 9, conflict 0)" in (
         stderr
     )
+
+
+def failed_requests(count: int) -> str:
+    return (
+        f"Error: EasyEDA requests failed: {count} (last: HTTP {FINAL_HTTP_ERROR}); "
+        "their parts are unknown until the next run"
+    )
+
+
+def test_a_failed_lookup_exits_1_after_printing_the_rows(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    use_network(monkeypatch, RecordedEasyEda(failing_lookup=FINAL_HTTP_ERROR))
+
+    result = run(capsys, BOARD, "--cache", tmp_path / "cache.db")
+
+    assert result.code == 1
+    assert [row[0] for row in result.rows()] == [r[0] for r in RESOLVED]
+    assert {row[2] for row in result.rows()} == {"unknown"}
+    assert result.stderr.splitlines()[-1] == failed_requests(1)
+
+
+def test_a_failed_document_exits_1_after_the_rows_and_the_write(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # R15's symbol fails; the other parts resolve and are written.
+    network = RecordedEasyEda(failing=[RecordedEasyEda().symbol_uuid("C25804")])
+    use_network(monkeypatch, network)
+    board = copy_fixture(tmp_path / "project")
+
+    result = run(capsys, board, "--cache", tmp_path / "cache.db", "--write")
+
+    assert result.code == 1
+    assert columns(result.rows()) == [
+        ("R15", "", "unknown") if reference == "R15" else (reference, value, status)
+        for reference, value, status in RESOLVED
+    ]
+    assert result.stderr.splitlines()[-3:] == WRITTEN + [failed_requests(1)]
 
 
 # The installed command

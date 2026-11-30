@@ -74,6 +74,10 @@ ProgressCallback = Callable[[FetchProgress], None]
 Wait = Callable[[float], bool]
 
 
+# What a part left unfetched comes out as, in both fetch-failure messages.
+UNFETCHED = "unknown until the next run"
+
+
 @dataclass
 class FetchOutcome:
     """What one fetch did."""
@@ -81,6 +85,22 @@ class FetchOutcome:
     requests: int
     # Set when the worker's breaker tripped: what is still queued was not fetched.
     stopped: Optional[str] = None
+    # Lookups and documents that failed, their parts left unknown; a part EasyEDA
+    # has nothing for, or serves unreadable, is an answer and not counted.
+    failed: int = 0
+    last_error: str = ""  # the last failure's text; "" when none failed
+
+    @property
+    def error(self) -> Optional[str]:
+        """Why parts were left unfetched, for the user; None when nothing failed."""
+        if self.stopped is not None:
+            return self.stopped
+        if self.failed:
+            return (
+                f"EasyEDA requests failed: {self.failed} (last: {self.last_error}); "
+                f"their parts are {UNFETCHED}"
+            )
+        return None
 
 
 # fetch_missing's shape: fetch what the cache lacks for the LCSC numbers given.
@@ -191,7 +211,8 @@ def fetch_missing(
     """Fetch from EasyEDA what the cache lacks for ``codes``, on this thread.
 
     The lookup, footprint and symbol answers go into ``cache`` as they arrive.  A
-    failed request stores nothing, so the part is asked for again next time.
+    failed request stores nothing, so the part is asked for again next time; the
+    outcome counts it.
     ``clock`` paces the requests; tests give one that runs ahead.  ``wait``, when
     given, sleeps through EasyEDA's backoffs in place of the worker; tests give one
     that returns at once.
@@ -216,6 +237,7 @@ class _Fetch:
         # The LCSC numbers waiting on each footprint and each symbol document.
         self.footprint_parts: Dict[str, Set[str]] = defaultdict(set)
         self.symbol_parts: Dict[str, Set[str]] = defaultdict(set)
+        self.failed = 0
         self.last_error = ""
         self.stopped: Optional[str] = None
         self.worker = FetchWorker(
@@ -243,7 +265,12 @@ class _Fetch:
                 self._queue_documents(code, record.puuid, record.symbol_uuid, needed)
         self._report()
         self.worker.run_pending()
-        return FetchOutcome(self.client.requests - requests_before, self.stopped)
+        return FetchOutcome(
+            self.client.requests - requests_before,
+            self.stopped,
+            self.failed,
+            self.last_error,
+        )
 
     def _queue_documents(
         self, lcsc: str, puuid: str, symbol_uuid: str, needed: Set[str]
@@ -262,7 +289,7 @@ class _Fetch:
 
     def _on_lookup(self, codes: List[str], lookup: Lookup) -> None:
         if lookup.failed:
-            self.last_error = lookup.error
+            self._failure(lookup.error)
         else:
             for hit in lookup.devices.hits.values():
                 self.cache.store_lookup(
@@ -286,19 +313,23 @@ class _Fetch:
                 for lcsc in self.footprint_parts.pop(uuid, set()):
                     self.cache.store_lookup_miss(lcsc)
             else:
-                self.last_error = record.error
+                self._failure(record.error)
         else:
             for lcsc in self.symbol_parts.pop(uuid, set()):
                 self.cache.store_symbol(lcsc, record, unreadable=document.unreadable)
             if document.failed and not document.unreadable:
-                self.last_error = record.error
+                self._failure(record.error)
         self._report()
+
+    def _failure(self, error: str) -> None:
+        self.failed += 1
+        self.last_error = error
 
     def _on_tripped(self, message: str) -> None:
         self.stopped = (
             f"EasyEDA fetching stopped after {MAX_CONSECUTIVE_FAILURES} failed "
             f"requests in a row (last: {self.last_error}); parts not fetched are "
-            "unknown until the next run"
+            f"{UNFETCHED}"
         )
 
     def _back_off(self, seconds: float) -> bool:

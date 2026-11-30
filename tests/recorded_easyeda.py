@@ -67,6 +67,7 @@ class RecordedEasyEda:
         absent: Sequence[str] = (),
         unreadable: Sequence[str] = (),
         refusals: int = 0,
+        failing_lookup: Union[int, Exception, None] = None,
     ) -> None:
         recorded = json.loads((EASYEDA / "devices.json").read_text("utf-8"))
         self.devices: List[RecordedDevice] = recorded["body"]["result"]
@@ -77,6 +78,8 @@ class RecordedEasyEda:
         self.absent: Set[str] = set(absent)
         self.unreadable: Set[str] = set(unreadable)
         self.refusals = refusals  # how many requests, from the first, get HTTP 429
+        # The HTTP status every batch lookup is answered with, or what it raises.
+        self.failing_lookup = failing_lookup
 
     def _refused(self) -> bool:
         if self.refusals:
@@ -97,6 +100,10 @@ class RecordedEasyEda:
         self.requests.append(f"lookup {' '.join(codes)}")
         if self._refused():
             return Response(RATE_LIMITED)
+        if isinstance(self.failing_lookup, Exception):
+            raise self.failing_lookup
+        if self.failing_lookup is not None:
+            return Response(self.failing_lookup)
         found = [d for d in self.devices if d["product_code"] in codes]
         return Response(body={"success": True, "code": 0, "result": found})
 
