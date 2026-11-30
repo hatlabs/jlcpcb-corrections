@@ -37,8 +37,8 @@ EasyEDA's data for each LCSC number is fetched once, about one request a second,
 | Option | Effect |
 | --- | --- |
 | `--schematic PATH` | Root schematic, if not the board's name with `.kicad_sch` |
-| `--field NAME` | Symbol field holding the LCSC number (default `LCSC`); repeat it to try several, the first non-empty one wins, as in KiKit |
-| `--corrections NAME` | Symbol field holding the correction (default `JLCPCB_CORRECTION`) |
+| `--field NAME` | Symbol field holding the LCSC number (default `LCSC`); give several as a comma-separated list, as in KiKit's `--field LCSC_SUB,LCSC`, or by repeating the option, to try them in order; the first non-empty one wins |
+| `--corrections NAME` | Symbol field holding the correction (default `JLCPCB_CORRECTION`); a single name, not a comma-separated list as KiKit accepts, since it is the field written |
 | `--cache PATH` | Cache file to use instead of the default |
 | `--offline` | Use the cache only; parts it lacks are `unknown` |
 | `--write` | Set the correction fields in the `.kicad_sch` files to the values printed (see below) |

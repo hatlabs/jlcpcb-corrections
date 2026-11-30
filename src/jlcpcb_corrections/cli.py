@@ -46,6 +46,26 @@ from .write import (
 )
 
 
+def _field_names(
+    context: click.Context, parameter: click.Parameter, values: Tuple[str, ...]
+) -> Tuple[str, ...]:
+    """Every name in the option's values, each a KiKit comma-separated list."""
+    return tuple(
+        name.strip() for value in values for name in value.split(",") if name.strip()
+    )
+
+
+def _single_field_name(
+    context: click.Context, parameter: click.Parameter, value: str
+) -> str:
+    """Refuse a KiKit-style list: the correction field is written, so it is one."""
+    if "," in value:
+        raise click.BadParameter(
+            f"one field name, not a comma-separated list: {value!r}"
+        )
+    return value
+
+
 @click.command()
 @click.version_option(__version__, prog_name="jlcpcb-corrections")
 @click.argument("board", type=click.Path(path_type=Path))
@@ -61,15 +81,18 @@ from .write import (
     multiple=True,
     default=DEFAULT_LCSC_FIELDS,
     show_default=True,
-    help="Symbol field holding the LCSC number; repeat to try several in order, "
-    "the first non-empty one wins.",
+    callback=_field_names,
+    help="Symbol field holding the LCSC number; give several as a comma-separated "
+    "list, as in KiKit, or by repeating the option, to try them in order: the first "
+    "non-empty one wins.",
 )
 @click.option(
     "--corrections",
     metavar="NAME",
     default=DEFAULT_CORRECTION_FIELD,
     show_default=True,
-    help="Symbol field holding the correction.",
+    callback=_single_field_name,
+    help="Symbol field holding the correction; one name, not a list.",
 )
 @click.option(
     "--cache",

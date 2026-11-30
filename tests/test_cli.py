@@ -15,7 +15,7 @@ import pytest
 
 from jlcpcb_corrections import __version__, cli
 from jlcpcb_corrections.cli import main
-from jlcpcb_corrections.project import read_project
+from jlcpcb_corrections.project import Project, read_project
 from jlcpcb_corrections.resolve import fetch_missing
 from jlcpcb_corrections.svg import image_name
 from jlcpcb_corrections.write import WriteError
@@ -304,6 +304,53 @@ def test_field_options_are_tried_in_order(
     assert "placed parts without an LCSC number (2): R4, R5" in default.stderr
     assert "R5" in [row[0] for row in both.rows()]
     assert "placed parts without an LCSC number (1): R4" in both.stderr
+
+
+@pytest.mark.parametrize(
+    ("options", "fields"),
+    [
+        (["--field", "LCSC,LCSC_ALT"], ("LCSC", "LCSC_ALT")),
+        (["--field", " LCSC , ,LCSC_ALT "], ("LCSC", "LCSC_ALT")),
+        (["--field", "LCSC_ALT", "--field", "LCSC,"], ("LCSC_ALT", "LCSC")),
+    ],
+    ids=["kikit-list", "spaces-and-empty-names", "list-and-repeat"],
+)
+def test_field_takes_kikits_comma_separated_list(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    options: List[str],
+    fields: Tuple[str, ...],
+) -> None:
+    board = READER / "project.kicad_pcb"
+    asked: List[Tuple[str, ...]] = []
+
+    def recording(
+        board: Path, schematic: Path, lcsc_fields: Sequence[str], correction_field: str
+    ) -> Project:
+        asked.append(tuple(lcsc_fields))
+        return read_project(board, schematic, lcsc_fields, correction_field)
+
+    monkeypatch.setattr(cli, "read_project", recording)
+
+    result = run(capsys, board, "--cache", tmp_path / "empty.db", "--offline", *options)
+
+    assert result.code == 0
+    assert asked == [fields], "the first non-empty field wins, so order matters"
+    assert {"R1", "R5"} <= {row[0] for row in result.rows()}
+    assert "placed parts without an LCSC number (1): R4" in result.stderr
+
+
+def test_a_comma_in_corrections_is_a_usage_error() -> None:
+    result = CliRunner().invoke(
+        main, [str(BOARD), "--corrections", "JLCPCB_CORRECTION,ROT"]
+    )
+
+    assert result.exit_code == 2
+    assert (
+        "Invalid value for '--corrections': one field name, not a comma-separated "
+        "list: 'JLCPCB_CORRECTION,ROT'"
+    ) in result.output
 
 
 def test_the_corrections_option_names_the_field_read_and_reported(
