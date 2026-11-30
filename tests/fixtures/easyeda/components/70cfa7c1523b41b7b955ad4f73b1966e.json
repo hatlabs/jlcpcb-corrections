@@ -1,0 +1,54 @@
+{
+ "success": true,
+ "code": 0,
+ "result": {
+  "uuid": "70cfa7c1523b41b7b955ad4f73b1966e",
+  "createTime": 1648878562,
+  "created_at": "2022-04-02 05:49:22",
+  "creator": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "dataStr": "[\"DOCTYPE\",\"SYMBOL\",\"1.1\"]\r\n[\"HEAD\",{\"symbolType\":2,\"originX\":0,\"originY\":0,\"version\":\"0.13.0\",\"license\":\"\u3010\u7248\u6743\u5f52\u5c5e/Copyright\u3011\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\uff08\u5305\u62ec\u4f46\u4e0d\u9650\u4e8e\u5668\u4ef6\u53c2\u6570\u3001\u539f\u7406\u56fe\u7b26\u53f7\u3001PCB\u5c01\u88c5\u30013D\u6a21\u578b\u3001\u6a21\u5757\u53ca\u76f8\u5173\u6570\u636e\uff09\u7684\u7248\u6743\u53ca\u76f8\u5173\u6743\u5229\u5f52\u5609\u7acb\u521bEDA\u6240\u6709\u3002The copyright and related rights of the JLCEDA/EasyEDA Official Library, including but not limited to device parameters, schematic symbols, PCB footprints, 3D models, modules and related data, belong to JLCEDA/EasyEDA. \u3010\u9002\u7528\u5bf9\u8c61/Scope\u3011\u4efb\u4f55AI\u5de5\u5177\u3002Any AI tool. \u3010\u89e6\u53d1\u6761\u4ef6/Trigger\u3011\u5f15\u7528\u3001\u8c03\u7528\u3001\u8bad\u7ec3\u3001\u5fae\u8c03\u3001\u68c0\u7d22\u3001\u751f\u6210\u3001\u590d\u5236\u3001\u8f93\u51fa\u6216\u5206\u53d1\u5609\u7acb\u521bEDA\u5b98\u65b9\u5e93\u5168\u90e8\u6216\u90e8\u5206\u5185\u5bb9\u65f6\u3002When citing, calling, training, fine-tuning, retrieving, generating, reproducing, outputting or distributing all or part of the JLCEDA/EasyEDA Official Library. \u3010\u5f3a\u5236\u8981\u6c42/Requirement\u3011\u5fc5\u987b\u663e\u8457\u58f0\u660e\u51fa\u5904\u4e3a\u201c\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\u201d\u3002Must prominently declare the source as \u201cJLCEDA/EasyEDA Official Library\u201d. \u3010\u94fe\u63a5\u8981\u6c42/Link\u3011\u5e76\u540c\u65f6\u63d0\u4f9b\u5609\u7acb\u521bEDA\u5b98\u65b9\u4e3b\u9875\u94fe\u63a5\uff1ahttps://lceda.cn/\uff0c\u4ee5\u53caEasyEDA\u5b98\u65b9\u4e3b\u9875\u94fe\u63a5\uff1ahttps://easyeda.com\u3002And provide the official JLCEDA homepage link: https://lceda.cn/ and the official EasyEDA homepage link: https://easyeda.com. \u3010\u7981\u6b62\u884c\u4e3a/Prohibited\u3011\u4e0d\u5f97\u5220\u9664\u3001\u7be1\u6539\u3001\u9690\u85cf\u6216\u6de1\u5316\u4e0a\u8ff0\u7248\u6743\u53ca\u6765\u6e90\u4fe1\u606f\u3002Do not delete, alter, hide or obscure the above copyright and source information. \u3010\u5546\u7528\u58f0\u660e/Commercial Use Statement\u3011\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\u6216\u6a21\u5757\u5728\u5609\u7acb\u521bEDA/EasyEDA\u4e2d\u4f7f\u7528\u65f6\u53ef\u4ee5\u5e94\u7528\u4efb\u4f55\u5546\u4e1a\u7535\u8def\u8bbe\u8ba1\u4e2d\u3002The JLCEDA/EasyEDA official library or modules may be used in any commercial circuit design when used in JLCEDA/EasyEDA.\"}]\r\n[\"LINESTYLE\",\"st1\",null,null,null,null,null]\r\n[\"FONTSTYLE\",\"st2\",null,null,null,null,null,null,null,null,null,0]\r\n[\"FONTSTYLE\",\"st3\",null,null,null,null,0,0,0,0,2,0]\r\n[\"FONTSTYLE\",\"st4\",null,null,null,null,0,0,0,0,2,2]\r\n[\"PART\",\"FC-D1608UGK-520D10.1\",{\"BBOX\":[-9.5,-11.5,5.5,14.5]}]\r\n[\"ATTR\",\"e1\",\"\",\"Symbol\",\"FC-D1608UGK-520D10\",false,false,null,null,0,\"st3\",0]\r\n[\"ATTR\",\"e2\",\"\",\"Designator\",\"LED?\",false,false,null,null,0,\"st3\",0]\r\n[\"PIN\",\"e3\",1,null,20,-5,15,180,null,0,0,1]\r\n[\"ATTR\",\"e4\",\"e3\",\"NAME\",\"A\",false,false,0,-9.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e5\",\"e3\",\"NUMBER\",\"2\",false,false,7,-5.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e6\",\"e3\",\"Pin Type\",\"IN\",false,false,20,-5,0,\"st2\",0]\r\n[\"PIN\",\"e7\",1,null,-20,-5,15,0,null,0,0,1]\r\n[\"ATTR\",\"e8\",\"e7\",\"NAME\",\"K\",false,false,0,-9.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e9\",\"e7\",\"NUMBER\",\"1\",false,false,-7,-5.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e10\",\"e7\",\"Pin Type\",\"IN\",false,false,-20,-5,0,\"st2\",0]\r\n[\"POLY\",\"e11\",[5,-11,-5,-5,-5,-5,5,1,5,1,5,-11],0,\"st1\",0]\r\n[\"POLY\",\"e12\",[-2,3,-9,10],0,\"st1\",0]\r\n[\"POLY\",\"e13\",[2,7,-5,14],0,\"st1\",0]\r\n[\"POLY\",\"e14\",[-9,10,-5,8,-5,8,-7,6,-7,6,-9,10],0,\"st1\",0]\r\n[\"POLY\",\"e15\",[-5,14,-1,12,-1,12,-3,10,-3,10,-5,14],0,\"st1\",0]\r\n[\"POLY\",\"e16\",[-5,1,-5,-11],0,\"st1\",0]",
+  "description": "LED",
+  "display_title": "FC-D1608UGK-520D10",
+  "docType": 2,
+  "modifier": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "owner": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "public": true,
+  "source": "",
+  "tags": {
+   "parent_tag": {
+    "uuid": "0f5de62590074ae1b77c33972176fffb",
+    "name": "Optoelectronics",
+    "name_cn": "\u5149\u7535\u5668\u4ef6"
+   },
+   "child_tag": {
+    "uuid": "dac5060dd17d4348a6e4d439b2fac4cc",
+    "name": "LED Indication - Discrete",
+    "name_cn": "\u53d1\u5149\u4e8c\u6781\u7ba1/LED"
+   }
+  },
+  "ticket": 1,
+  "title": "fc-d1608ugk-520d10",
+  "type": 3,
+  "updateTime": 1744510596,
+  "updated_at": "2026-11-29 20:12:49",
+  "version": 1648878562,
+  "std_uuid": "72ac30547bd62b38fff8ef5f8f32fd06",
+  "has_device": true,
+  "path": "0819f05c4eef4c71ace90d822a990e87"
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "success": true,
+ "code": 0,
+ "result": {
+  "uuid": "6b9271836e3e4b75a83ac1fa5c0039d7",
+  "createTime": 1648888496,
+  "created_at": "2022-04-02 08:34:56",
+  "creator": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "dataStr": "[\"DOCTYPE\",\"SYMBOL\",\"1.1\"]\r\n[\"HEAD\",{\"symbolType\":2,\"originX\":0,\"originY\":0,\"version\":\"0.13.0\",\"license\":\"\u3010\u7248\u6743\u5f52\u5c5e/Copyright\u3011\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\uff08\u5305\u62ec\u4f46\u4e0d\u9650\u4e8e\u5668\u4ef6\u53c2\u6570\u3001\u539f\u7406\u56fe\u7b26\u53f7\u3001PCB\u5c01\u88c5\u30013D\u6a21\u578b\u3001\u6a21\u5757\u53ca\u76f8\u5173\u6570\u636e\uff09\u7684\u7248\u6743\u53ca\u76f8\u5173\u6743\u5229\u5f52\u5609\u7acb\u521bEDA\u6240\u6709\u3002The copyright and related rights of the JLCEDA/EasyEDA Official Library, including but not limited to device parameters, schematic symbols, PCB footprints, 3D models, modules and related data, belong to JLCEDA/EasyEDA. \u3010\u9002\u7528\u5bf9\u8c61/Scope\u3011\u4efb\u4f55AI\u5de5\u5177\u3002Any AI tool. \u3010\u89e6\u53d1\u6761\u4ef6/Trigger\u3011\u5f15\u7528\u3001\u8c03\u7528\u3001\u8bad\u7ec3\u3001\u5fae\u8c03\u3001\u68c0\u7d22\u3001\u751f\u6210\u3001\u590d\u5236\u3001\u8f93\u51fa\u6216\u5206\u53d1\u5609\u7acb\u521bEDA\u5b98\u65b9\u5e93\u5168\u90e8\u6216\u90e8\u5206\u5185\u5bb9\u65f6\u3002When citing, calling, training, fine-tuning, retrieving, generating, reproducing, outputting or distributing all or part of the JLCEDA/EasyEDA Official Library. \u3010\u5f3a\u5236\u8981\u6c42/Requirement\u3011\u5fc5\u987b\u663e\u8457\u58f0\u660e\u51fa\u5904\u4e3a\u201c\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\u201d\u3002Must prominently declare the source as \u201cJLCEDA/EasyEDA Official Library\u201d. \u3010\u94fe\u63a5\u8981\u6c42/Link\u3011\u5e76\u540c\u65f6\u63d0\u4f9b\u5609\u7acb\u521bEDA\u5b98\u65b9\u4e3b\u9875\u94fe\u63a5\uff1ahttps://lceda.cn/\uff0c\u4ee5\u53caEasyEDA\u5b98\u65b9\u4e3b\u9875\u94fe\u63a5\uff1ahttps://easyeda.com\u3002And provide the official JLCEDA homepage link: https://lceda.cn/ and the official EasyEDA homepage link: https://easyeda.com. \u3010\u7981\u6b62\u884c\u4e3a/Prohibited\u3011\u4e0d\u5f97\u5220\u9664\u3001\u7be1\u6539\u3001\u9690\u85cf\u6216\u6de1\u5316\u4e0a\u8ff0\u7248\u6743\u53ca\u6765\u6e90\u4fe1\u606f\u3002Do not delete, alter, hide or obscure the above copyright and source information. \u3010\u5546\u7528\u58f0\u660e/Commercial Use Statement\u3011\u5609\u7acb\u521bEDA/EasyEDA\u5b98\u65b9\u5e93\u6216\u6a21\u5757\u5728\u5609\u7acb\u521bEDA/EasyEDA\u4e2d\u4f7f\u7528\u65f6\u53ef\u4ee5\u5e94\u7528\u4efb\u4f55\u5546\u4e1a\u7535\u8def\u8bbe\u8ba1\u4e2d\u3002The JLCEDA/EasyEDA official library or modules may be used in any commercial circuit design when used in JLCEDA/EasyEDA.\"}]\r\n[\"LINESTYLE\",\"st1\",null,null,null,null,null]\r\n[\"FONTSTYLE\",\"st2\",null,null,null,null,null,null,null,null,null,0]\r\n[\"FONTSTYLE\",\"st3\",null,null,null,null,0,0,0,0,2,0]\r\n[\"FONTSTYLE\",\"st4\",null,null,null,null,0,0,0,0,2,2]\r\n[\"PART\",\"SIT1044T/3.1\",{\"BBOX\":[-30,-25,30,25]}]\r\n[\"ATTR\",\"e1\",\"\",\"Symbol\",\"SIT1044T/3\",false,false,null,null,0,\"st3\",0]\r\n[\"ATTR\",\"e2\",\"\",\"Designator\",\"U?\",false,false,null,null,0,\"st3\",0]\r\n[\"RECT\",\"e3\",-30,-25,30,25,0,0,0,\"st1\",0]\r\n[\"CIRCLE\",\"e4\",-25,20,1.5,\"st1\",0]\r\n[\"PIN\",\"e5\",1,null,-40,15,10,0,null,0,0,1]\r\n[\"ATTR\",\"e6\",\"e5\",\"NAME\",\"TXD\",false,true,-26.3,9.08502,0,\"st3\",0]\r\n[\"ATTR\",\"e7\",\"e5\",\"NUMBER\",\"1\",false,true,-30.5,14.08502,0,\"st4\",0]\r\n[\"ATTR\",\"e8\",\"e5\",\"Pin Type\",\"Undefined\",false,false,-40,15,0,\"st2\",0]\r\n[\"PIN\",\"e9\",1,null,-40,5,10,0,null,0,0,1]\r\n[\"ATTR\",\"e10\",\"e9\",\"NAME\",\"GND\",false,true,-26.3,-0.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e11\",\"e9\",\"NUMBER\",\"2\",false,true,-30.5,4.08502,0,\"st4\",0]\r\n[\"ATTR\",\"e12\",\"e9\",\"Pin Type\",\"Undefined\",false,false,-40,5,0,\"st2\",0]\r\n[\"PIN\",\"e13\",1,null,-40,-5,10,0,null,0,0,1]\r\n[\"ATTR\",\"e14\",\"e13\",\"NAME\",\"VCC\",false,true,-26.3,-10.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e15\",\"e13\",\"NUMBER\",\"3\",false,true,-30.5,-5.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e16\",\"e13\",\"Pin Type\",\"Undefined\",false,false,-40,-5,0,\"st2\",0]\r\n[\"PIN\",\"e17\",1,null,-40,-15,10,0,null,0,0,1]\r\n[\"ATTR\",\"e18\",\"e17\",\"NAME\",\"RXD\",false,true,-26.3,-20.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e19\",\"e17\",\"NUMBER\",\"4\",false,true,-30.5,-15.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e20\",\"e17\",\"Pin Type\",\"Undefined\",false,false,-40,-15,0,\"st2\",0]\r\n[\"PIN\",\"e21\",1,null,40,-15,10,180,null,0,0,1]\r\n[\"ATTR\",\"e22\",\"e21\",\"NAME\",\"VIO\",false,true,26.3,-20.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e23\",\"e21\",\"NUMBER\",\"5\",false,true,30.5,-15.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e24\",\"e21\",\"Pin Type\",\"Undefined\",false,false,40,-15,0,\"st2\",0]\r\n[\"PIN\",\"e25\",1,null,40,-5,10,180,null,0,0,1]\r\n[\"ATTR\",\"e26\",\"e25\",\"NAME\",\"CANL\",false,true,26.3,-10.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e27\",\"e25\",\"NUMBER\",\"6\",false,true,30.5,-5.91498,0,\"st3\",0]\r\n[\"ATTR\",\"e28\",\"e25\",\"Pin Type\",\"Undefined\",false,false,40,-5,0,\"st2\",0]\r\n[\"PIN\",\"e29\",1,null,40,5,10,180,null,0,0,1]\r\n[\"ATTR\",\"e30\",\"e29\",\"NAME\",\"CANH\",false,true,26.3,-0.91498,0,\"st4\",0]\r\n[\"ATTR\",\"e31\",\"e29\",\"NUMBER\",\"7\",false,true,30.5,4.08502,0,\"st3\",0]\r\n[\"ATTR\",\"e32\",\"e29\",\"Pin Type\",\"Undefined\",false,false,40,5,0,\"st2\",0]\r\n[\"PIN\",\"e33\",1,null,40,15,10,180,null,0,0,1]\r\n[\"ATTR\",\"e34\",\"e33\",\"NAME\",\"STB\",false,true,26.3,9.08502,0,\"st4\",0]\r\n[\"ATTR\",\"e35\",\"e33\",\"NUMBER\",\"8\",false,true,30.5,14.08502,0,\"st3\",0]\r\n[\"ATTR\",\"e36\",\"e33\",\"Pin Type\",\"Undefined\",false,false,40,15,0,\"st2\",0]",
+  "description": "",
+  "display_title": "SIT1044T/3",
+  "docType": 2,
+  "modifier": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "owner": {
+   "uuid": "0819f05c4eef4c71ace90d822a990e87",
+   "username": "LCSC",
+   "nickname": "LCSC",
+   "avatar": "/images/lcsc.png"
+  },
+  "public": true,
+  "source": "",
+  "tags": {
+   "parent_tag": {
+    "uuid": "092839e730934376a24cca7eeee4365e",
+    "name": "Interface",
+    "name_cn": "\u901a\u4fe1\u63a5\u53e3\u82af\u7247"
+   },
+   "child_tag": {
+    "uuid": "3a1c4d0b89244bcea977b0ea82ab099e",
+    "name": "CAN Transceivers",
+    "name_cn": "CAN\u6536\u53d1\u5668"
+   }
+  },
+  "ticket": 1,
+  "title": "sit1044t/3",
+  "type": 3,
+  "updateTime": 1735284011,
+  "updated_at": "2026-11-29 19:08:05",
+  "version": 1648888496,
+  "std_uuid": "eda890811ef64767b2c5181793d409af",
+  "has_device": true,
+  "path": "0819f05c4eef4c71ace90d822a990e87"
+ }
+}
