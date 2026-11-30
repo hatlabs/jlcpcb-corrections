@@ -133,7 +133,7 @@ def test_a_red_part_keeps_its_current_value(
         resolve_project(replace(halspa, parts=[misfit]), recorded_cache, offline=True)
     )
 
-    assert (row.reference, row.correction, row.status, row.fit) == (
+    assert (row.reference, row.new, row.status, row.fit) == (
         "R15",
         "1;2;90",
         "red",
@@ -188,8 +188,8 @@ def test_unknown_parts_keep_their_current_values(
     rows = report_rows(resolve_project(halspa, empty, offline=True))
 
     assert {r.status for r in rows} == {"unknown"}
-    assert all(r.correction == r.current for r in rows)
-    assert row_of(rows, "J115").correction == "1.27;-11.43;270"
+    assert all(r.new == r.current for r in rows)
+    assert row_of(rows, "J115").new == "1.27;-11.43;270"
     assert row_of(rows, "U41").notes == (
         "kept: unknown; EasyEDA data not in the cache: lookup"
     )

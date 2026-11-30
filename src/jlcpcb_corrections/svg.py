@@ -253,7 +253,7 @@ class Pair:
     @property
     def changed(self) -> bool:
         """Whether a write would change some part's value."""
-        return any(row.correction != row.current for row in self.rows)
+        return any(row.new != row.current for row in self.rows)
 
     @property
     def rank(self) -> int:
@@ -374,7 +374,7 @@ def _layers(pair: Pair, jlc: _Jlc) -> List[_Layer]:
     """One layer per value: current values that change first, then the new ones."""
     layers: Dict[str, _Layer] = {}
     for row in pair.rows:
-        for role, value in (("current", row.current), ("new", row.correction)):
+        for role, value in (("current", row.current), ("new", row.new)):
             layer = layers.setdefault(value, _Layer(value))
             if role not in layer.roles:
                 layer.roles.append(role)
@@ -522,7 +522,7 @@ def _title_lines(pair: Pair) -> List[Tuple[str, float, str, str]]:
             )
         )
     current = _values(pair, lambda row: row.current)
-    new = _values(pair, lambda row: row.correction)
+    new = _values(pair, lambda row: row.new)
     lines.append((f"current: {current}  →  new: {new}", FONT, "normal", TEXT_COLOUR))
     status = f"status: {pair.status} · fit: {pair.fits}"
     lines.append((status, FONT, "bold", _status_colour(pair.status)))
@@ -792,7 +792,7 @@ Each image shows the KiCad footprint's pads and JLC's pads under the current and
 
 def _index_row(pair: Pair) -> str:
     current = _values(pair, lambda row: row.current)
-    new = _values(pair, lambda row: row.correction)
+    new = _values(pair, lambda row: row.new)
     change = f"{current} → {new}" if pair.changed else f"{current} (unchanged)"
     name = _attr(pair.name)
     alt = _attr(f"{pair.lcsc} on {pair.footprint}")

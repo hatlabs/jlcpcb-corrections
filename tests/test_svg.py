@@ -246,8 +246,8 @@ def test_jlc_pads_are_millimetres_in_jlcs_frame(resolved: Resolution) -> None:
 # Which pairs get an image, and in which order
 
 
-def row(reference: str, status: str, current: str = "", correction: str = "") -> Row:
-    return Row(reference, correction, status, "fits", "", current)
+def row(reference: str, status: str, current: str = "", new: str = "") -> Row:
+    return Row(reference, new, status, "fits", "", current)
 
 
 def test_the_pairs_needing_a_look_are_the_yellow_and_the_changed_ones(

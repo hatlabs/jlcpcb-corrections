@@ -1,6 +1,6 @@
 """The report: one TSV row per checked part, and the lines that go to stderr.
 
-A row's correction is the value the field holds after a ``--write``: the group's
+A row's new value is the value the field holds after a ``--write``: the group's
 value when its parts agree on one (green and yellow verdicts), otherwise the
 current value, kept (red, unknown, conflicts).
 """
@@ -37,7 +37,7 @@ class Row(NamedTuple):
     """One part's report row; the first five fields are the TSV columns."""
 
     reference: str
-    correction: str  # the value after a write
+    new: str  # the value after a write
     status: str  # jlcfootprint's status, or "conflict"
     fit: str
     notes: str
@@ -112,7 +112,7 @@ def summary_lines(rows: List[Row]) -> List[str]:
     """Counts by status, and how many values a write would change."""
     counts = Counter(row.status for row in rows)
     by_status = ", ".join(f"{status} {counts[status]}" for status in STATUSES)
-    changed = sum(row.correction != row.current for row in rows)
+    changed = sum(row.new != row.current for row in rows)
     return [
         f"parts checked: {len(rows)} ({by_status})",
         f"values a write would change: {changed} of {len(rows)}",
