@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sysconfig
-from typing import Dict, List, NamedTuple, NoReturn, Sequence, Tuple
+from typing import Dict, List, NamedTuple, NoReturn, Sequence, Set, Tuple
 
 from click.testing import CliRunner
 import pytest
@@ -18,6 +18,7 @@ from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections.cli import main
 from jlcpcb_corrections.project import read_project
 from jlcpcb_corrections.resolve import fetch_missing
+from jlcpcb_corrections.svg import image_name
 from jlcpcb_corrections.write import WriteError
 
 from .recorded_easyeda import (
@@ -56,6 +57,19 @@ NOTHING_WRITTEN = [
     "files written: 0",
 ]
 OLD_NS = 1_000_000_000_000_000_000  # an mtime any rewrite would move
+# The fixture's (footprint, LCSC) pairs: those needing a look (D8 is yellow, the
+# others change value), then the rest.
+LOOK = [
+    ("LED_SMD:LED_0603_1608Metric", "C2286"),
+    ("Package_TO_SOT_SMD:SOT-23", "C32677"),
+    ("HL_Connector_Pad_2.54mm:Pad_2x10_P2.54_1.7x1.7_4Rect_16Oct", "C7430406"),
+]
+REST = [
+    ("LED_SMD:LED_0603_1608Metric", "C84267"),
+    ("Connector_IDC:IDC-Header_2x20_P2.54mm_Vertical", "C9138"),
+    ("Resistor_SMD:R_0603_1608Metric", "C25804"),
+    ("Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "C2922538"),
+]
 
 
 class Run(NamedTuple):
@@ -155,6 +169,8 @@ def test_help_describes_the_tool():
         "--cache",
         "--offline",
         "--write",
+        "--images",
+        "--images-all",
     ):
         assert option in result.output
     assert "--version" in result.output
@@ -429,6 +445,115 @@ def test_an_edit_that_does_not_parse_back_exits_1_with_one_line(
     assert result.code == 1
     assert result.stderr.splitlines()[-1] == (
         "Error: x.kicad_sch: the edited file does not parse; no file written"
+    )
+
+
+# Images
+
+
+def image_files(pairs: Sequence[Tuple[str, str]]) -> Set[str]:
+    return {image_name(footprint, lcsc) for footprint, lcsc in pairs} | {"index.html"}
+
+
+def test_images_draw_the_pairs_needing_a_look_and_leave_stdout_alone(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    images = tmp_path / "new" / "images"
+    report = run(capsys, BOARD, "--cache", recorded_cache, "--offline")
+
+    result = run(
+        capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+    )
+
+    assert result.code == 0
+    assert result.stdout == report.stdout
+    assert {p.name for p in images.iterdir()} == image_files(LOOK)
+    assert result.stderr.splitlines()[-1] == (
+        f"images written: 3, see {images / 'index.html'}"
+    )
+
+
+def test_images_all_draws_every_pair(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    images = tmp_path / "images"
+
+    result = run(
+        capsys,
+        BOARD,
+        "--cache",
+        recorded_cache,
+        "--offline",
+        "--images",
+        images,
+        "--images-all",
+    )
+
+    assert result.code == 0
+    assert {p.name for p in images.iterdir()} == image_files(LOOK + REST)
+
+
+def test_images_with_write_draw_the_values_before_the_write(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path / "project")
+    images = tmp_path / "images"
+    report = run(capsys, board, "--cache", recorded_cache)
+
+    result = run(
+        capsys, board, "--cache", recorded_cache, "--write", "--images", images
+    )
+
+    assert result.code == 0
+    assert result.stdout == report.stdout
+    assert {p.name for p in images.iterdir()} == image_files(LOOK)
+    assert result.stderr.splitlines()[-2:] == WRITTEN
+
+
+def test_images_all_without_images_is_a_usage_error() -> None:
+    result = CliRunner().invoke(main, [str(BOARD), "--images-all"])
+
+    assert result.exit_code == 2
+    assert "--images-all needs --images" in result.output
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes read-only directories")
+def test_an_unwritable_images_directory_exits_1_with_one_line_after_the_report(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    images = tmp_path / "images"
+    images.mkdir()
+    images.chmod(0o555)
+    try:
+        result = run(
+            capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+        )
+    finally:
+        images.chmod(0o755)
+
+    assert result.code == 1
+    assert columns(result.rows()) == RESOLVED
+    assert list(images.iterdir()) == []
+    assert [line for line in result.stderr.splitlines() if "images" in line] == [
+        f"Error: cannot write images to {images}: Permission denied"
+    ]
+    assert result.stderr.splitlines()[-1].startswith("Error: ")
+
+
+def test_an_images_path_that_is_a_file_exits_1_with_one_line(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    images = tmp_path / "images"
+    images.write_text("not a directory", "utf-8")
+
+    result = run(
+        capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+    )
+
+    assert result.code == 1
+    assert columns(result.rows()) == RESOLVED
+    assert result.stderr.splitlines()[-1] == (
+        f"Error: cannot write images to {images}: File exists"
     )
 
 
