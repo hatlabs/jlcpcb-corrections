@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sysconfig
-from typing import List, NamedTuple, NoReturn, Sequence, Tuple
+from typing import Dict, List, NamedTuple, NoReturn, Sequence, Tuple
 
 from click.testing import CliRunner
 import pytest
@@ -18,6 +18,7 @@ from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections.cli import main
 from jlcpcb_corrections.project import read_project
 from jlcpcb_corrections.resolve import fetch_missing
+from jlcpcb_corrections.write import WriteError
 
 from .recorded_easyeda import (
     HALSPA,
@@ -45,6 +46,16 @@ RESOLVED = [
     ("U41", "0;0;270", "green"),
 ]
 SUMMARY = "parts checked: 9 (green 8, yellow 1, red 0, unknown 0, conflict 0)"
+# What --write does to the fixture: J115 and J119 change, D22 and D23 get a field.
+WRITTEN = [
+    "fields written: 2 changed, 2 added, in 4 symbol groups",
+    "files written: 1",
+]
+NOTHING_WRITTEN = [
+    "fields written: 0 changed, 0 added, in 0 symbol groups",
+    "files written: 0",
+]
+OLD_NS = 1_000_000_000_000_000_000  # an mtime any rewrite would move
 
 
 class Run(NamedTuple):
@@ -96,11 +107,25 @@ def use_network(monkeypatch: pytest.MonkeyPatch, network: RecordedEasyEda) -> No
 
 
 def copy_fixture(tmp_path: Path, old: str = "", new: str = "") -> Path:
-    """Copy the resolve fixture to ``tmp_path``, replacing ``old`` by ``new`` in the board."""
+    """Copy the resolve fixture into ``tmp_path``; ``old`` becomes ``new`` in the board.
+
+    The copies get an old mtime, so any rewrite shows.
+    """
+    tmp_path.mkdir(parents=True, exist_ok=True)
     board = tmp_path / BOARD.name
     board.write_text(BOARD.read_text("utf-8").replace(old, new), "utf-8")
     shutil.copy(SCHEMATIC, tmp_path / SCHEMATIC.name)
+    for path in (board, tmp_path / SCHEMATIC.name):
+        os.utime(path, ns=(OLD_NS, OLD_NS))
     return board
+
+
+def state(directory: Path) -> Dict[str, Tuple[bytes, int]]:
+    """Each file's bytes and mtime."""
+    return {
+        path.name: (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in sorted(directory.iterdir())
+    }
 
 
 # Basics
@@ -123,7 +148,14 @@ def test_help_describes_the_tool():
     assert result.exit_code == 0
     assert "Usage:" in result.output
     assert "JLCPCB_CORRECTION" in result.output
-    for option in ("--schematic", "--field", "--corrections", "--cache", "--offline"):
+    for option in (
+        "--schematic",
+        "--field",
+        "--corrections",
+        "--cache",
+        "--offline",
+        "--write",
+    ):
         assert option in result.output
     assert "--version" in result.output
 
@@ -282,6 +314,122 @@ def test_the_corrections_option_names_the_field_read_and_reported(
     )
     [j115] = [row for row in result.rows() if row[0] == "J115"]
     assert j115[1] == "", "the fixture has no MY_CORRECTION field"
+
+
+# Writing
+
+
+def test_write_sets_the_printed_values_and_prints_the_same_report(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path)
+    report = run(capsys, board, "--cache", recorded_cache)
+
+    result = run(capsys, board, "--cache", recorded_cache, "--write")
+
+    assert result.code == 0
+    assert result.stdout == report.stdout
+    stderr = result.stderr.splitlines()
+    assert stderr[-2:] == WRITTEN
+    assert not any(line.startswith("warning:") for line in stderr)
+    project = read_project(board, tmp_path / SCHEMATIC.name)
+    assert sorted((p.reference, p.correction) for p in project.parts) == sorted(
+        (reference, value) for reference, value, _ in RESOLVED
+    )
+
+
+def test_a_second_write_changes_nothing(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path)
+    run(capsys, board, "--cache", recorded_cache, "--write")
+    after_first = state(tmp_path)
+
+    result = run(capsys, board, "--cache", recorded_cache, "--write")
+
+    assert result.code == 0
+    assert state(tmp_path) == after_first
+    stderr = result.stderr.splitlines()
+    assert "values a write would change: 0 of 9" in stderr
+    assert stderr[-2:] == NOTHING_WRITTEN
+
+
+def test_write_offline_with_an_empty_cache_writes_nothing(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path / "project")
+    before = state(tmp_path / "project")
+
+    result = run(
+        capsys, board, "--cache", tmp_path / "empty.db", "--offline", "--write"
+    )
+
+    assert result.code == 0
+    assert state(tmp_path / "project") == before
+    assert result.stderr.splitlines()[-2:] == NOTHING_WRITTEN
+
+
+def test_write_warns_once_about_kicad_lock_files_and_writes_anyway(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path)
+    for name in ("~halspa.kicad_sch.lck", "~halspa.kicad_pro.lck"):
+        (tmp_path / name).write_text("{}", "utf-8")
+
+    report = run(capsys, board, "--cache", recorded_cache)
+    result = run(capsys, board, "--cache", recorded_cache, "--write")
+
+    assert "warning:" not in report.stderr
+    assert result.code == 0
+    warnings = [line for line in result.stderr.splitlines() if "warning" in line]
+    assert warnings == [
+        "warning: KiCad has the project open (~halspa.kicad_pro.lck, "
+        "~halspa.kicad_sch.lck); writing anyway: reload the schematic in eeschema "
+        "before saving it there"
+    ]
+    assert result.stderr.splitlines()[-2:] == WRITTEN
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes read-only files")
+def test_a_schematic_that_cannot_be_written_exits_1_after_the_report(
+    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+) -> None:
+    board = copy_fixture(tmp_path / "project")
+    schematic = tmp_path / "project" / SCHEMATIC.name
+    schematic.chmod(0o444)
+    before = state(tmp_path / "project")
+
+    result = run(capsys, board, "--cache", recorded_cache, "--write")
+
+    assert result.code == 1
+    assert columns(result.rows()) == RESOLVED
+    assert state(tmp_path / "project") == before
+    assert result.stderr.splitlines()[-4:] == [
+        "fields written: 2 changed, 2 added, in 4 symbol groups",
+        "files written: 0, not written: 1",
+        f"not written: {schematic.resolve()}: Permission denied",
+        "Error: not every field was written",
+    ]
+
+
+def test_an_edit_that_does_not_parse_back_exits_1_with_one_line(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_cache: Path,
+    tmp_path: Path,
+) -> None:
+    def broken(*args: object, **kwargs: object) -> NoReturn:
+        raise WriteError("x.kicad_sch: the edited file does not parse; no file written")
+
+    monkeypatch.setattr(cli, "write_corrections", broken)
+    board = copy_fixture(tmp_path)
+
+    result = run(capsys, board, "--cache", recorded_cache, "--write")
+
+    assert result.code == 1
+    assert result.stderr.splitlines()[-1] == (
+        "Error: x.kicad_sch: the edited file does not parse; no file written"
+    )
 
 
 # Error paths

@@ -24,11 +24,24 @@ from .report import (
     report_rows,
     summary_lines,
 )
-from .resolve import default_cache_path, fetch_missing, open_cache, resolve_project
+from .resolve import (
+    Resolution,
+    default_cache_path,
+    fetch_missing,
+    open_cache,
+    resolve_project,
+)
 from .schematic import (
     DEFAULT_CORRECTION_FIELD,
     DEFAULT_LCSC_FIELDS,
     SchematicError,
+)
+from .write import (
+    WriteError,
+    lock_files,
+    lock_warning,
+    result_lines,
+    write_corrections,
 )
 
 
@@ -69,6 +82,11 @@ from .schematic import (
     is_flag=True,
     help="Use the cache only; parts it lacks come out unknown.",
 )
+@click.option(
+    "--write",
+    is_flag=True,
+    help="Set the correction fields in the schematic files to the values printed.",
+)
 def main(
     board: Path,
     schematic: Optional[Path],
@@ -76,6 +94,7 @@ def main(
     corrections: str,
     cache: Optional[Path],
     offline: bool,
+    write: bool,
 ) -> None:
     """Set KiKit's JLCPCB_CORRECTION fields from jlcfootprint's placement verdicts.
 
@@ -83,6 +102,7 @@ def main(
     with an LCSC number against JLCPCB's footprint, and prints one TSV row per
     part: its reference, the correction it would get, and jlcfootprint's status,
     fit and notes.  Red, unknown and conflicting parts keep their current value.
+    With --write, the schematic files get the values printed.
     """
     root = board.with_suffix(".kicad_sch") if schematic is None else schematic
     try:
@@ -115,8 +135,31 @@ def main(
     rows = report_rows(resolution)
     click.echo(format_tsv(rows, corrections), nl=False)
     _diagnose(conflict_lines(resolution) + summary_lines(rows))
+    complete = not write or _write(
+        resolution, project.schematic.files[0].path.parent, corrections, fields
+    )
     if resolution.fetch is not None and resolution.fetch.stopped is not None:
         raise click.ClickException(resolution.fetch.stopped)
+    if not complete:
+        raise click.ClickException("not every field was written")
+
+
+def _write(
+    resolution: Resolution,
+    project_directory: Path,
+    corrections: str,
+    fields: Tuple[str, ...],
+) -> bool:
+    """Write the values into the schematic files; return False if some are not."""
+    locks = lock_files(project_directory)
+    if locks:
+        _diagnose([lock_warning(locks)])
+    try:
+        result = write_corrections(resolution.groups, corrections, fields)
+    except WriteError as error:
+        raise click.ClickException(str(error))
+    _diagnose(result_lines(result, corrections))
+    return result.complete
 
 
 def _diagnose(lines: List[str]) -> None:
