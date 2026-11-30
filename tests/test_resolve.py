@@ -424,7 +424,7 @@ def test_nodes_linked_through_a_shared_unit_node_form_one_group(
 ) -> None:
     # U1's unit 2 sits in a sheet placed twice, so its node is also U2's unit 2;
     # whichever unit KiKit reads, U1 and U2 must agree for any node to be written.
-    sheet = SchematicFile(path=Path("sheet.kicad_sch"), tree=SExpr())
+    sheet = SchematicFile(path=Path("sheet.kicad_sch"), tree=SExpr(), source=b"")
     unit_1, shared, other_unit_1 = (
         SymbolNode(file=sheet, node=SExpr(), correction_property=None)
         for _ in range(3)

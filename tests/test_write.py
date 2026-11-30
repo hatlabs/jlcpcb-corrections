@@ -4,7 +4,7 @@ import difflib
 import os
 from pathlib import Path
 import shutil
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import pytest
 
@@ -467,6 +467,46 @@ def test_an_edit_that_does_not_parse_back_writes_no_file(
     assert str(raised.value).startswith(f"{root.parent / 'channel.kicad_sch'}: ")
     assert str(raised.value).endswith("; no file written")
     assert state(root.parent) == before
+
+
+def edit_on_disk(path: Path) -> None:
+    """A save in an editor between the read and the write."""
+    path.write_text(path.read_text("utf-8").replace("R10", "R99"), "utf-8")
+
+
+def delete_on_disk(path: Path) -> None:
+    path.unlink()
+
+
+@pytest.mark.parametrize("change", [edit_on_disk, delete_on_disk])
+def test_a_file_changed_on_disk_since_it_was_read_stops_every_write(
+    root: Path, change: Callable[[Path], None]
+) -> None:
+    channel = root.parent / "channel.kicad_sch"
+    schematic = read_schematic(root)
+    change(channel)
+    before = state(root.parent)
+
+    with pytest.raises(WriteError) as raised:
+        write_corrections(
+            [group(schematic, "1;2;90", "R1"), group(schematic, "0;1;0", "R10", "R11")],
+            FIELD,
+        )
+
+    assert str(raised.value) == (
+        f"{channel}: changed on disk since being read; no file written, run again"
+    )
+    assert state(root.parent) == before
+
+
+def test_a_file_saved_again_unchanged_is_still_written(root: Path) -> None:
+    schematic = read_schematic(root)
+    root.write_bytes(root.read_bytes())
+
+    result = write_corrections([group(schematic, "1;2;90", "R1")], FIELD)
+
+    assert result.written == [root]
+    assert corrections(root, "R1") == ["1;2;90"]
 
 
 # Lock files and the summary

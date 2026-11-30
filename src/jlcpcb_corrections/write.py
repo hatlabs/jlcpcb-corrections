@@ -11,8 +11,9 @@ as a copy of a hidden field of the same symbol, the LCSC field by preference, so
 it takes the formatting of the KiCad version that wrote the file, ``hide``
 included.  A zero correction empties a field and adds none.
 
-Every changed file is parsed back before any is written; each is then replaced
-whole through a temporary file and a rename.  Unchanged files are not rewritten.
+Every changed file is parsed back, and compared on disk with what was read,
+before any is written; each is then replaced whole through a temporary file and a
+rename.  Unchanged files are not rewritten.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ _ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r"}
 
 
 class WriteError(RuntimeError):
-    """An edited file does not parse back; no file was written."""
+    """An edited file does not parse back or changed on disk; no file was written."""
 
 
 @dataclass
@@ -68,7 +69,8 @@ def write_corrections(
     The parsed trees are edited in place.  A new ``correction_field`` copies the
     first hidden field among ``template_fields`` (the LCSC fields), failing those
     any hidden field of the symbol.  Raises :class:`WriteError`, writing nothing,
-    when an edited file does not parse back whole.
+    when an edited file does not parse back whole or is no longer on disk as it was
+    read.
     """
     result = WriteResult()
     changed_files: Dict[SchematicFile, None] = {}  # an ordered set
@@ -104,6 +106,7 @@ def write_corrections(
     texts = [(f.path, str(f.tree)) for f in changed_files]
     for path, text in texts:
         _check_parses(path, text)
+    _check_unchanged_on_disk(changed_files)
     for path, text in texts:
         try:
             _replace(path, text)
@@ -229,6 +232,22 @@ def _check_parses(path: Path, text: str) -> None:
         raise WriteError(
             f"{path}: the edited file does not parse whole; no file written"
         )
+
+
+def _check_unchanged_on_disk(files: Iterable[SchematicFile]) -> None:
+    changed = [str(f.path) for f in files if not _unchanged_on_disk(f)]
+    if changed:
+        raise WriteError(
+            f"{', '.join(changed)}: changed on disk since being read; no file "
+            "written, run again"
+        )
+
+
+def _unchanged_on_disk(schematic_file: SchematicFile) -> bool:
+    try:
+        return schematic_file.path.read_bytes() == schematic_file.source
+    except OSError:
+        return False
 
 
 def _replace(path: Path, text: str) -> None:

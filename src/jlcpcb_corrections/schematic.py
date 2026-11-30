@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from ._sexpr import children
-from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprF
+from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprS
 
 DEFAULT_LCSC_FIELDS = ("LCSC",)
 DEFAULT_CORRECTION_FIELD = "JLCPCB_CORRECTION"
@@ -47,11 +47,13 @@ class SchematicFile:
     """One ``.kicad_sch`` file, parsed once however often it is instantiated.
 
     ``tree`` round-trips byte for byte, so editing a node and writing ``str(tree)``
-    back to ``path`` changes nothing else.
+    back to ``path`` changes nothing else.  ``source`` is the file as it was read,
+    so a write can tell whether the file changed on disk since.
     """
 
     path: Path
     tree: SExpr = field(repr=False)
+    source: bytes = field(repr=False)
 
 
 @dataclass(eq=False)
@@ -120,12 +122,12 @@ class _Reader:
     def load(self, path: Path) -> SchematicFile:
         key = path.resolve()
         if key not in self.files:
+            source = key.read_bytes()
             try:
-                with open(key, encoding="utf-8", newline="") as source:
-                    tree = parseSexprF(source)
+                tree = parseSexprS(source.decode("utf-8"))
             except (ParseError, UnicodeDecodeError) as error:
                 raise SchematicError(f"{key}: {error}") from error
-            schematic_file = SchematicFile(path=key, tree=tree)
+            schematic_file = SchematicFile(path=key, tree=tree, source=source)
             self.files[key] = schematic_file
             self.symbols[key] = [
                 SymbolNode(
