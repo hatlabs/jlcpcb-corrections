@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jlcpcb-corrections"
+dynamic = ["version"]
+description = "Set KiKit's JLCPCB_CORRECTION fields from jlcfootprint's placement verdicts"
+readme = "README.md"
+license = "MIT"
+license-files = [
+    "LICENSE",
+    "src/jlcpcb_corrections/_vendor/jlcfootprint/LICENSE",
+    "src/jlcpcb_corrections/_vendor/kikit_sexpr.LICENCE",
+]
+requires-python = ">=3.9"
+dependencies = [
+    "click>=8.0",
+    "requests>=2.25",
+]
+
+[project.scripts]
+jlcpcb-corrections = "jlcpcb_corrections.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.dynamic]
+version = {attr = "jlcpcb_corrections.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

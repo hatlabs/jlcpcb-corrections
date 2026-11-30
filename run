@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+#
+# usage: ./run command [argument ...]
+#
+# Commands for jlcpcb-corrections development.
+#
+
+set -o nounset
+set -o pipefail
+set -o errexit
+
+# Change the current directory to the project root.
+PROJECT_ROOT=${0%/*}
+if [[ $0 != $PROJECT_ROOT && $PROJECT_ROOT != "" ]]; then
+  cd "$PROJECT_ROOT"
+fi
+readonly PROJECT_ROOT=$(pwd)
+
+readonly VENDOR_DIR="$PROJECT_ROOT/src/jlcpcb_corrections/_vendor"
+readonly JLCFOOTPRINT_REPO="https://github.com/z2amiller/kicad-jlcpcb-tools.git"
+readonly KIKIT_REPO="https://github.com/yaqwsx/KiKit.git"
+readonly PY39_ENV=".venv-py39"
+
+################################################################################
+# Helper Functions
+
+function _clone_at {
+  #@ Clone repository $1 into the new directory $3 and print the full id of commit $2
+  local repo="$1" ref="$2" dest="$3"
+  git clone --quiet --filter=blob:none --no-checkout "$repo" "$dest"
+  git -C "$dest" rev-parse --verify --quiet "$ref^{commit}" \
+    || { echo "Error: $ref is not a commit in $repo" >&2; return 1; }
+}
+
+################################################################################
+# Development Commands
+
+function test {
+  #@ Run the test suite (arguments go to pytest)
+  #@ Category: Development
+  uv sync --extra dev --quiet
+  .venv/bin/python -m pytest "$@"
+}
+
+function test:py39 {
+  #@ Run the test suite under Python 3.9 in its own environment
+  #@ Category: Development
+  UV_PROJECT_ENVIRONMENT="$PY39_ENV" uv sync --python 3.9 --extra dev --quiet
+  "$PY39_ENV/bin/python" -m pytest "$@"
+}
+
+function install {
+  #@ Install the jlcpcb-corrections command from this checkout with uv tool
+  #@ Category: Development
+  uv tool install --reinstall .
+}
+
+################################################################################
+# Vendoring Commands
+
+function vendor:jlcfootprint {
+  #@ Replace vendored jlcfootprint with COMMIT [REPO_URL] (see _vendor/README.md)
+  #@ Category: Vendor
+  local ref="${1:?usage: ./run vendor:jlcfootprint COMMIT [REPO_URL]}"
+  local repo="${2:-$JLCFOOTPRINT_REPO}"
+  local src sha
+  src=$(mktemp -d)
+  trap "rm -rf '$src'" EXIT
+  sha=$(_clone_at "$repo" "$ref" "$src/repo")
+  git -C "$src/repo" checkout --quiet "$sha" -- jlcfootprint LICENSE
+  rm -rf "$VENDOR_DIR/jlcfootprint"
+  cp -R "$src/repo/jlcfootprint" "$VENDOR_DIR/jlcfootprint"
+  cp "$src/repo/LICENSE" "$VENDOR_DIR/jlcfootprint/LICENSE"
+  echo "jlcfootprint vendored from $repo at $sha"
+  echo "Review git diff and record the commit in $VENDOR_DIR/README.md"
+}
+
+function vendor:kikit-sexpr {
+  #@ Replace vendored KiKit sexpr.py with COMMIT [REPO_URL] (see _vendor/README.md)
+  #@ Category: Vendor
+  local ref="${1:?usage: ./run vendor:kikit-sexpr COMMIT [REPO_URL]}"
+  local repo="${2:-$KIKIT_REPO}"
+  local src sha
+  src=$(mktemp -d)
+  trap "rm -rf '$src'" EXIT
+  sha=$(_clone_at "$repo" "$ref" "$src/repo")
+  git -C "$src/repo" show "$sha:kikit/sexpr.py" > "$VENDOR_DIR/kikit_sexpr.py"
+  git -C "$src/repo" show "$sha:LICENCE" > "$VENDOR_DIR/kikit_sexpr.LICENCE"
+  echo "KiKit sexpr.py vendored from $repo at $sha"
+  echo "Review git diff and record the commit in $VENDOR_DIR/README.md"
+}
+
+################################################################################
+# Help System
+
+function help {
+  #@ Show this help message
+  #@ Category: Core
+  echo "jlcpcb-corrections - Development Commands"
+  echo "========================================="
+  echo ""
+  echo "Available commands:"
+  echo ""
+
+  # Extract function definitions and their help comments
+  awk '/^function / {
+    fname = $2
+    sub(/[({].*/, "", fname)
+    getline
+    if ($0 ~ /#@/) {
+      desc = $0
+      sub(/.*#@ /, "", desc)
+      sub(/ *$/, "", desc)
+      getline
+      if ($0 ~ /#@ Category:/) {
+        cat = $0
+        sub(/.*Category: /, "", cat)
+        sub(/ *$/, "", cat)
+        if (!seen[cat]++) categories[++cat_count] = cat
+        commands[cat, ++cmd_count[cat]] = fname
+        descriptions[cat, cmd_count[cat]] = desc
+      }
+    }
+  }
+  END {
+    for (i = 1; i <= cat_count; i++) {
+      cat = categories[i]
+      print "\n" cat ":"
+      for (j = 1; j <= cmd_count[cat]; j++) {
+        printf "  %-25s %s\n", commands[cat, j], descriptions[cat, j]
+      }
+    }
+  }' "$0"
+
+  echo ""
+  echo "Usage: ./run <command> [arguments...]"
+  echo ""
+}
+
+################################################################################
+# Commands end.
+
+TIMEFORMAT=$'\nTask completed in %3lR'
+time "${@:-help}"
