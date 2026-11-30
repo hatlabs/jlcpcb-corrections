@@ -104,7 +104,7 @@ def _notes(notes: List[str]) -> str:
 def format_tsv(rows: List[Row], correction_field: str) -> str:
     """The header and one line per row; no cell breaks a line or adds a column."""
     header = ["Reference", correction_field, "Status", "Fit", "Notes"]
-    lines = [header] + [list(row[:5]) for row in rows]
+    lines = [header] + [list(row[: len(header)]) for row in rows]
     return "".join("\t".join(flatten(cell) for cell in line) + "\n" for line in lines)
 
 
