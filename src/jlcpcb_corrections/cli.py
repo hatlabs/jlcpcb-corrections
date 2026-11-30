@@ -5,6 +5,7 @@ and errors go to stderr.
 """
 
 from functools import partial
+import logging
 from pathlib import Path
 import sqlite3
 import sys
@@ -14,6 +15,7 @@ import click
 
 from jlcpcb_corrections import __version__
 
+from ._vendor.jlcfootprint import worker as jlcfootprint_worker
 from .project import BoardError, read_project
 from .report import (
     ProgressDisplay,
@@ -157,6 +159,9 @@ def main(
         raise click.UsageError("--images-all needs --images DIR")
     if refresh and offline:
         raise click.UsageError("--refresh cannot be used with --offline")
+    # The worker's breaker warning addresses the KiCad plugin; a stopped fetch is
+    # reported below in the CLI's own words.
+    jlcfootprint_worker.logger.setLevel(logging.ERROR)
     root = board.with_suffix(".kicad_sch") if schematic is None else schematic
     try:
         project = read_project(board, root, fields, corrections)

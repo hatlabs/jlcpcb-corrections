@@ -3,6 +3,7 @@
 import csv
 from functools import partial
 from importlib.metadata import version
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -718,6 +719,7 @@ def test_duplicate_placed_references_exit_1_before_fetching(
 
 def test_a_stopped_fetch_exits_1_after_printing_the_rows(
     capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -733,6 +735,9 @@ def test_a_stopped_fetch_exits_1_after_printing_the_rows(
     assert "parts checked: 9 (green 0, yellow 0, red 0, unknown 9, conflict 0)" in (
         stderr
     )
+    # The vendored worker's own stop warning is written for the KiCad plugin
+    # ("wait until the plugin is reopened"); the CLI's error line replaces it.
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
 
 
 def failed_requests(count: int) -> str:
