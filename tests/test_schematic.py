@@ -3,6 +3,7 @@
 import ast
 import importlib
 import os
+import re
 from pathlib import Path
 import sys
 import types
@@ -303,3 +304,18 @@ def test_bom_parts_match_kikit(kikit: KiKit, root: str) -> None:
 
     assert _reader_bom_parts(schematic) == expected
     assert len(schematic.instances) == len(components)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"not a schematic", b"(kicad_sch (version 20250114)", b"\xff\xfe(kicad_sch)"],
+    ids=["not s-expression", "truncated", "not utf-8"],
+)
+def test_a_file_that_cannot_be_parsed_is_an_error_naming_it(
+    tmp_path: Path, content: bytes
+) -> None:
+    root = tmp_path / "broken.kicad_sch"
+    root.write_bytes(content)
+
+    with pytest.raises(SchematicError, match=f"^{re.escape(str(root))}: "):
+        read_schematic(root)

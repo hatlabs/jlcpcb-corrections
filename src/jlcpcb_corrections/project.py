@@ -15,7 +15,7 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from ._vendor.jlcfootprint import boardfile, geometry
 from ._vendor.jlcfootprint.geometry import Pad
-from ._vendor.kikit_sexpr import Atom, SExpr, parseSexprF
+from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprF
 from .schematic import (
     DEFAULT_CORRECTION_FIELD,
     DEFAULT_LCSC_FIELDS,
@@ -26,6 +26,10 @@ from .schematic import (
 )
 
 Box = Tuple[float, float, float, float]
+
+
+class BoardError(RuntimeError):
+    """The board file cannot be parsed."""
 
 
 @dataclass
@@ -82,8 +86,11 @@ class Project:
 
 def read_board(path: Path) -> List[BoardFootprint]:
     """Read every footprint of a ``.kicad_pcb`` file, in file order."""
-    with open(path, encoding="utf-8", newline="") as source:
-        tree = parseSexprF(source)
+    try:
+        with open(path, encoding="utf-8", newline="") as source:
+            tree = parseSexprF(source)
+    except (ParseError, UnicodeDecodeError) as error:
+        raise BoardError(f"{path}: {error}") from error
     footprints: List[BoardFootprint] = []
     for node in tree.items:
         if not isinstance(node, SExpr) or _tag(node) != "footprint":

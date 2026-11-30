@@ -1,11 +1,13 @@
 """Tests for the project reader: the board, and its join with the schematic."""
 
 from pathlib import Path
+import re
 from typing import Iterable, List, Sequence, Tuple
 
 import pytest
 
 from jlcpcb_corrections.project import (
+    BoardError,
     BoardFootprint,
     Part,
     Project,
@@ -175,3 +177,18 @@ def test_header_courtyard_is_not_symmetric_so_the_mirror_matters(project: Projec
 
     assert j1.courtyard == pytest.approx((-1.77, -1.77, 1.77, 6.85))
     assert [(p.number, p.y) for p in j1.pads] == [("1", 0.0), ("2", 2.54), ("3", 5.08)]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"not a board", b"(kicad_pcb (version 20241229)", b"\xff\xfe(kicad_pcb)"],
+    ids=["not s-expression", "truncated", "not utf-8"],
+)
+def test_a_board_that_cannot_be_parsed_is_an_error_naming_it(
+    tmp_path: Path, content: bytes
+) -> None:
+    board = tmp_path / "broken.kicad_pcb"
+    board.write_bytes(content)
+
+    with pytest.raises(BoardError, match=f"^{re.escape(str(board))}: "):
+        read_board(board)

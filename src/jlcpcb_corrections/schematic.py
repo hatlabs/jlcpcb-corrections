@@ -17,7 +17,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from ._vendor.kikit_sexpr import Atom, SExpr, parseSexprF
+from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprF
 
 DEFAULT_LCSC_FIELDS = ("LCSC",)
 DEFAULT_CORRECTION_FIELD = "JLCPCB_CORRECTION"
@@ -119,8 +119,11 @@ class _Reader:
     def load(self, path: Path) -> SchematicFile:
         key = path.resolve()
         if key not in self.files:
-            with open(key, encoding="utf-8", newline="") as source:
-                tree = parseSexprF(source)
+            try:
+                with open(key, encoding="utf-8", newline="") as source:
+                    tree = parseSexprF(source)
+            except (ParseError, UnicodeDecodeError) as error:
+                raise SchematicError(f"{key}: {error}") from error
             schematic_file = SchematicFile(path=key, tree=tree)
             self.files[key] = schematic_file
             self.symbols[key] = [
