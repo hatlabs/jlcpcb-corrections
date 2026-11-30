@@ -24,11 +24,13 @@ from jlcpcb_corrections.svg import (
     jlc_pads,
     parse_correction,
     place,
+    render_index,
     render_svg,
     write_images,
 )
 
-from .helpers import resolution_of
+from .helpers import resolution_of, the_part
+from .recorded_easyeda import RecordedEasyEda, fetcher
 
 J115_OLD = "1.27;-11.43;270"  # HALSPA's value, set for released KiKit's bottom frame
 SVG = "{http://www.w3.org/2000/svg}"
@@ -362,6 +364,22 @@ def test_a_pair_without_jlc_data_draws_kicads_pads_and_the_reason(
     assert "unknown" in text(svg)
 
 
+def test_a_part_easyeda_has_no_footprint_for_draws_kicads_pads_and_the_reason(
+    halspa: Project, tmp_path: Path
+) -> None:
+    # EasyEDA lacks R15's footprint document, so the cache holds a miss for C25804.
+    network = RecordedEasyEda(absent=[RecordedEasyEda().puuid("C25804")])
+    cache = Cache(str(tmp_path / "jlcfootprint-cache.db"))
+    project = replace(halspa, parts=[the_part(halspa, "R15")])
+    resolution = resolve_project(project, cache, fetch=fetcher(network))
+
+    svg = drawing(pair_of(resolution, "Resistor_SMD:R_0603_1608Metric"))
+
+    assert layers(svg) == {"kicad": 2}
+    assert "No JLC data: EasyEDA has no footprint (none)" in text(svg)
+    assert "unknown" in text(svg)
+
+
 def test_a_current_value_kikit_cannot_read_is_named_not_drawn(
     resolved: Resolution,
 ) -> None:
@@ -466,6 +484,52 @@ def test_the_index_lists_each_pair_in_order_with_status_references_and_values(
     ]
     assert "1.27;-11.43;270 → 1.27;11.43;270" in rows[2]
     assert "none → 0.055;0;180" in rows[1]
+
+
+def test_parts_holding_different_values_get_a_layer_and_a_listing_each(
+    resolved: Resolution, tmp_path: Path
+) -> None:
+    # J119 made to hold another value than J115; both get the same new one.
+    other = "0;0;90"
+    j115, j119 = resolution_of(resolved, "J115"), resolution_of(resolved, "J119")
+    subset = only(resolved, ["J115", "J119"])
+    subset.parts = [j115, replace(j119, part=replace(j119.part, correction=other))]
+
+    svg = drawing(pair_of(subset, HEADER_2X10))
+    write_images(tmp_path, subset, everything=False, title="halspa")
+
+    assert layers(svg) == {
+        "kicad": 20,
+        f"current={J115_OLD}": 20,
+        f"current={other}": 20,
+        "new=1.27;11.43;270": 20,
+    }
+    title = text(svg)
+    assert f"current: {J115_OLD} (J115); {other} (J119)" in title
+    assert f"JLC pads under the current value {J115_OLD} (J115)" in title
+    assert f"JLC pads under the current value {other} (J119)" in title
+    [row] = [r for r in read_index(tmp_path).rows if r]
+    assert f"{J115_OLD} (J115); {other} (J119) → 1.27;11.43;270" in row
+
+
+def test_a_pair_of_many_parts_names_six_and_counts_the_rest(
+    resolved: Resolution,
+) -> None:
+    r15 = resolution_of(resolved, "R15")
+    references = [f"R{n}" for n in range(1, 11)]
+    pair = Pair(
+        r15.part.footprint.name,
+        r15.part.lcsc,
+        [replace(r15, part=replace(r15.part, reference=r)) for r in references],
+        [row(r, "green") for r in references],
+    )
+    index = IndexReader()
+    index.feed(render_index([pair], "halspa"))
+
+    named = "R1, R2, R3, R4, R5, R6 and 4 more"
+    assert f"{named} · C25804" in text(drawing(pair))
+    [cells] = [r for r in index.rows if r]
+    assert cells[1] == named
 
 
 def test_writing_overwrites_images_by_name_and_deletes_nothing_else(
