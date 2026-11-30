@@ -3,13 +3,13 @@
 from dataclasses import replace
 import io
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List
 
 import pytest
 
 from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections._vendor.jlcfootprint.resolver import Verdict
-from jlcpcb_corrections.project import Part, Project, read_project
+from jlcpcb_corrections.project import Project
 from jlcpcb_corrections.report import (
     ProgressDisplay,
     Row,
@@ -22,48 +22,15 @@ from jlcpcb_corrections.report import (
     report_rows,
     summary_lines,
 )
-from jlcpcb_corrections.resolve import (
-    FetchProgress,
-    PartResolution,
-    Resolution,
-    group_by_symbol,
-    resolve_project,
-)
+from jlcpcb_corrections.resolve import FetchProgress, Resolution, resolve_project
 
-from .recorded_easyeda import HALSPA, READER, RecordedEasyEda, fetcher
+from .helpers import resolution_with_values, the_part
 
 FIELD = "JLCPCB_CORRECTION"
 D8_NOTE = (
     "JLC's pin-1 marker will sit on the other terminal; numbering difference, "
     "not a rotation error; do not renumber the footprint"
 )
-
-
-@pytest.fixture(scope="module")
-def halspa() -> Project:
-    return read_project(HALSPA / "halspa.kicad_pcb", HALSPA / "halspa.kicad_sch")
-
-
-@pytest.fixture(scope="module")
-def recorded_cache(halspa: Project, tmp_path_factory: pytest.TempPathFactory) -> Cache:
-    cache = Cache(str(tmp_path_factory.mktemp("cache") / "jlcfootprint-cache.db"))
-    fetcher(RecordedEasyEda())(cache, [p.lcsc for p in halspa.parts])
-    return cache
-
-
-@pytest.fixture(scope="module")
-def resolved(halspa: Project, recorded_cache: Cache) -> Resolution:
-    return resolve_project(halspa, recorded_cache, offline=True)
-
-
-@pytest.fixture(scope="module")
-def reader() -> Project:
-    return read_project(READER / "project.kicad_pcb", READER / "project.kicad_sch")
-
-
-def the_part(project: Project, reference: str) -> Part:
-    [part] = [p for p in project.parts if p.reference == reference]
-    return part
 
 
 def row_of(rows: List[Row], reference: str) -> Row:
@@ -143,26 +110,11 @@ def test_a_red_part_keeps_its_current_value(
     assert row.notes.endswith("; does not fit: 2 vs 40 pads")
 
 
-def with_values(
-    project: Project,
-    values: Dict[str, Optional[str]],
-    verdict: Optional[Verdict] = None,
-) -> Resolution:
-    parts = [
-        PartResolution(
-            part, None, replace(verdict or Verdict()), values[part.reference]
-        )
-        for part in project.parts
-        if part.reference in values
-    ]
-    return Resolution(parts, group_by_symbol(parts, project.schematic), None)
-
-
 def test_a_conflict_keeps_current_values_and_names_the_other_reference(
     reader: Project,
 ) -> None:
     # R10 and R11 share one symbol node, which holds 1;2;180 now.
-    resolution = with_values(
+    resolution = resolution_with_values(
         reader, {"R10": "0;0;90", "R11": ""}, Verdict(status="green", fit="fits")
     )
 
@@ -175,7 +127,7 @@ def test_a_conflict_keeps_current_values_and_names_the_other_reference(
 def test_a_conflict_with_a_reference_without_a_value_is_named(
     reader: Project,
 ) -> None:
-    resolution = with_values(reader, {"R10": "0;0;90", "R11": None})
+    resolution = resolution_with_values(reader, {"R10": "0;0;90", "R11": None})
 
     assert row_of(report_rows(resolution), "R10").notes == "kept: conflict with R11"
 
@@ -198,7 +150,7 @@ def test_unknown_parts_keep_their_current_values(
 def test_notes_with_tabs_and_newlines_stay_on_one_line(reader: Project) -> None:
     verdict = Verdict(status="green", notes=["line one\nline two", "a\ttab\r\nend"])
 
-    [row] = report_rows(with_values(reader, {"R1": ""}, verdict))
+    [row] = report_rows(resolution_with_values(reader, {"R1": ""}, verdict))
 
     assert row.notes == "line one line two; a tab end"
 
@@ -244,7 +196,9 @@ def test_summary_counts_statuses_and_changed_values(resolved: Resolution) -> Non
 
 
 def test_conflicts_are_listed_with_each_value(reader: Project) -> None:
-    resolution = with_values(reader, {"R10": "0;0;90", "R11": "", "R1": "1;1;0"})
+    resolution = resolution_with_values(
+        reader, {"R10": "0;0;90", "R11": "", "R1": "1;1;0"}
+    )
 
     assert conflict_lines(resolution) == [
         "conflict, fields kept: 0;0;90 for R10; empty for R11",
@@ -252,7 +206,7 @@ def test_conflicts_are_listed_with_each_value(reader: Project) -> None:
 
 
 def test_a_missing_value_in_a_conflict_reads_as_no_value(reader: Project) -> None:
-    resolution = with_values(reader, {"R10": None, "R11": "1;2;180"})
+    resolution = resolution_with_values(reader, {"R10": None, "R11": "1;2;180"})
 
     assert conflict_lines(resolution) == [
         "conflict, fields kept: no value for R10; 1;2;180 for R11",

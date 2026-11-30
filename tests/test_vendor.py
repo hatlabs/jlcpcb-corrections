@@ -1,7 +1,6 @@
 """Tests that the vendored components load and work under this package."""
 
 import importlib
-from pathlib import Path
 import pkgutil
 import socket
 import sys
@@ -9,10 +8,11 @@ from typing import TYPE_CHECKING, Dict, List, NoReturn, Union
 
 import pytest
 
+from .recorded_easyeda import FIXTURES
+
 if TYPE_CHECKING:
     from jlcpcb_corrections._vendor.jlcfootprint.geometry import Pad
 
-FIXTURES = Path(__file__).parent / "fixtures"
 JLCFOOTPRINT = "jlcpcb_corrections._vendor.jlcfootprint"
 # The modules later units call into; a re-vendored snapshot must still have them.
 WIRED_MODULES = {"boardfile", "cache", "easyeda_client", "resolving", "worker"}

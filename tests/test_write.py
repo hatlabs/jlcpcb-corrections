@@ -21,10 +21,10 @@ from jlcpcb_corrections.write import (
     write_corrections,
 )
 
+from .helpers import OLD_NS, state
 from .recorded_easyeda import FIXTURES, HALSPA, READER
 
 FIELD = "JLCPCB_CORRECTION"
-OLD_NS = 1_000_000_000_000_000_000  # an mtime any rewrite would move
 
 
 @pytest.fixture
@@ -50,14 +50,6 @@ def group(schematic: Schematic, value: Optional[str], *references: str) -> Symbo
     return SymbolGroup(
         nodes_of(schematic, *references), list(references), {value: list(references)}
     )
-
-
-def state(directory: Path) -> Dict[str, Tuple[bytes, int]]:
-    """Each file's bytes and mtime."""
-    return {
-        path.name: (path.read_bytes(), path.stat().st_mtime_ns)
-        for path in sorted(directory.iterdir())
-    }
 
 
 def corrections(root: Path, *references: str) -> List[str]:

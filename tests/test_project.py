@@ -9,14 +9,15 @@ import pytest
 from jlcpcb_corrections.project import (
     BoardError,
     BoardFootprint,
-    Part,
     Project,
     read_board,
     read_project,
 )
 from jlcpcb_corrections.schematic import Exclusion
 
-READER = Path(__file__).parent / "fixtures" / "reader"
+from .helpers import the_part
+from .recorded_easyeda import READER
+
 BOARD = READER / "project.kicad_pcb"
 SCHEMATIC = READER / "project.kicad_sch"
 ROUNDING_MM = 1e-9
@@ -25,11 +26,6 @@ ROUNDING_MM = 1e-9
 @pytest.fixture(scope="module")
 def project() -> Project:
     return read_project(BOARD, SCHEMATIC)
-
-
-def the_part(project: Project, reference: str) -> Part:
-    [part] = [p for p in project.parts if p.reference == reference]
-    return part
 
 
 def the_footprint(

@@ -12,7 +12,7 @@ import pytest
 from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections._vendor.jlcfootprint.fit import CENTRE_TOLERANCE
 from jlcpcb_corrections._vendor.jlcfootprint.geometry import Pad, pad_geom
-from jlcpcb_corrections.project import Project, read_project
+from jlcpcb_corrections.project import Project
 from jlcpcb_corrections.report import Row
 from jlcpcb_corrections.resolve import PartResolution, Resolution, resolve_project
 from jlcpcb_corrections.svg import (
@@ -28,7 +28,7 @@ from jlcpcb_corrections.svg import (
     write_images,
 )
 
-from .recorded_easyeda import HALSPA, RecordedEasyEda, fetcher
+from .helpers import resolution_of
 
 J115_OLD = "1.27;-11.43;270"  # HALSPA's value, set for released KiKit's bottom frame
 SVG = "{http://www.w3.org/2000/svg}"
@@ -51,26 +51,9 @@ UNCHANGED = [
 
 
 @pytest.fixture(scope="module")
-def halspa() -> Project:
-    return read_project(HALSPA / "halspa.kicad_pcb", HALSPA / "halspa.kicad_sch")
-
-
-@pytest.fixture(scope="module")
-def resolved(halspa: Project, tmp_path_factory: pytest.TempPathFactory) -> Resolution:
-    cache = Cache(str(tmp_path_factory.mktemp("cache") / "jlcfootprint-cache.db"))
-    fetcher(RecordedEasyEda())(cache, [p.lcsc for p in halspa.parts])
-    return resolve_project(halspa, cache, offline=True)
-
-
-@pytest.fixture(scope="module")
 def uncached(halspa: Project, tmp_path_factory: pytest.TempPathFactory) -> Resolution:
     cache = Cache(str(tmp_path_factory.mktemp("empty") / "jlcfootprint-cache.db"))
     return resolve_project(halspa, cache, offline=True)
-
-
-def resolution_of(resolution: Resolution, reference: str) -> PartResolution:
-    [part] = [p for p in resolution.parts if p.part.reference == reference]
-    return part
 
 
 def only(resolution: Resolution, references: Sequence[str]) -> Resolution:

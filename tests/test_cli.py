@@ -8,25 +8,24 @@ from pathlib import Path
 import shutil
 import subprocess
 import sysconfig
-from typing import Dict, List, NamedTuple, NoReturn, Sequence, Set, Tuple
+from typing import List, NamedTuple, NoReturn, Sequence, Set, Tuple
 
 from click.testing import CliRunner
 import pytest
 
 from jlcpcb_corrections import __version__, cli
-from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections.cli import main
 from jlcpcb_corrections.project import read_project
 from jlcpcb_corrections.resolve import fetch_missing
 from jlcpcb_corrections.svg import image_name
 from jlcpcb_corrections.write import WriteError
 
+from .helpers import OLD_NS, state
 from .recorded_easyeda import (
     HALSPA,
     READER,
     RacingClock,
     RecordedEasyEda,
-    fetcher,
     unreachable_client,
 )
 
@@ -56,7 +55,6 @@ NOTHING_WRITTEN = [
     "fields written: 0 changed, 0 added, in 0 symbol groups",
     "files written: 0",
 ]
-OLD_NS = 1_000_000_000_000_000_000  # an mtime any rewrite would move
 # The fixture's (footprint, LCSC) pairs: those needing a look (D8 is yellow, the
 # others change value), then the rest.
 LOOK = [
@@ -92,15 +90,6 @@ def no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     )
 
 
-@pytest.fixture(scope="module")
-def recorded_cache(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A cache file holding EasyEDA's recorded answers for the fixture's parts."""
-    path = tmp_path_factory.mktemp("cache") / "jlcfootprint-cache.db"
-    project = read_project(BOARD, SCHEMATIC)
-    fetcher(RecordedEasyEda())(Cache(str(path)), [p.lcsc for p in project.parts])
-    return path
-
-
 def run(capsys: pytest.CaptureFixture[str], *args: object) -> Run:
     with pytest.raises(SystemExit) as exited:
         main.main([str(a) for a in args], prog_name=PROG)
@@ -132,14 +121,6 @@ def copy_fixture(tmp_path: Path, old: str = "", new: str = "") -> Path:
     for path in (board, tmp_path / SCHEMATIC.name):
         os.utime(path, ns=(OLD_NS, OLD_NS))
     return board
-
-
-def state(directory: Path) -> Dict[str, Tuple[bytes, int]]:
-    """Each file's bytes and mtime."""
-    return {
-        path.name: (path.read_bytes(), path.stat().st_mtime_ns)
-        for path in sorted(directory.iterdir())
-    }
 
 
 # Basics
@@ -194,9 +175,9 @@ def test_a_missing_board_argument_is_a_usage_error():
 
 
 def test_a_run_prints_one_row_per_checked_part_in_natural_order(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path
 ) -> None:
-    result = run(capsys, BOARD, "--cache", recorded_cache)
+    result = run(capsys, BOARD, "--cache", recorded_cache_file)
 
     assert result.code == 0
     assert result.stdout.splitlines()[0] == HEADER
@@ -224,7 +205,7 @@ def test_a_run_fetches_what_the_cache_lacks_and_shows_progress(
 
 
 def test_a_red_part_keeps_its_current_value(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     # R15, a 0603 resistor, given the LCSC number of a 40-pin IDC header.
     shutil.copy(BOARD, tmp_path / BOARD.name)
@@ -233,7 +214,7 @@ def test_a_red_part_keeps_its_current_value(
         SCHEMATIC.read_text("utf-8").replace('"C25804"', '"C9138"'), "utf-8"
     )
 
-    result = run(capsys, tmp_path / BOARD.name, "--cache", recorded_cache)
+    result = run(capsys, tmp_path / BOARD.name, "--cache", recorded_cache_file)
 
     assert result.code == 0
     [r15] = [row for row in result.rows() if row[0] == "R15"]
@@ -273,13 +254,13 @@ def test_offline_with_an_empty_cache_keeps_every_value_and_asks_nothing(
 
 
 def test_the_schematic_option_names_the_root_schematic(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     other = tmp_path / "other-name.kicad_sch"
     shutil.copy(SCHEMATIC, other)
 
     result = run(
-        capsys, BOARD, "--schematic", other, "--cache", recorded_cache, "--offline"
+        capsys, BOARD, "--schematic", other, "--cache", recorded_cache_file, "--offline"
     )
 
     assert result.code == 0
@@ -336,12 +317,12 @@ def test_the_corrections_option_names_the_field_read_and_reported(
 
 
 def test_write_sets_the_printed_values_and_prints_the_same_report(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     board = copy_fixture(tmp_path)
-    report = run(capsys, board, "--cache", recorded_cache)
+    report = run(capsys, board, "--cache", recorded_cache_file)
 
-    result = run(capsys, board, "--cache", recorded_cache, "--write")
+    result = run(capsys, board, "--cache", recorded_cache_file, "--write")
 
     assert result.code == 0
     assert result.stdout == report.stdout
@@ -355,13 +336,13 @@ def test_write_sets_the_printed_values_and_prints_the_same_report(
 
 
 def test_a_second_write_changes_nothing(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     board = copy_fixture(tmp_path)
-    run(capsys, board, "--cache", recorded_cache, "--write")
+    run(capsys, board, "--cache", recorded_cache_file, "--write")
     after_first = state(tmp_path)
 
-    result = run(capsys, board, "--cache", recorded_cache, "--write")
+    result = run(capsys, board, "--cache", recorded_cache_file, "--write")
 
     assert result.code == 0
     assert state(tmp_path) == after_first
@@ -386,14 +367,14 @@ def test_write_offline_with_an_empty_cache_writes_nothing(
 
 
 def test_write_warns_once_about_kicad_lock_files_and_writes_anyway(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     board = copy_fixture(tmp_path)
     for name in ("~halspa.kicad_sch.lck", "~halspa.kicad_pro.lck"):
         (tmp_path / name).write_text("{}", "utf-8")
 
-    report = run(capsys, board, "--cache", recorded_cache)
-    result = run(capsys, board, "--cache", recorded_cache, "--write")
+    report = run(capsys, board, "--cache", recorded_cache_file)
+    result = run(capsys, board, "--cache", recorded_cache_file, "--write")
 
     assert "warning:" not in report.stderr
     assert result.code == 0
@@ -408,14 +389,14 @@ def test_write_warns_once_about_kicad_lock_files_and_writes_anyway(
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes read-only files")
 def test_a_schematic_that_cannot_be_written_exits_1_after_the_report(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     board = copy_fixture(tmp_path / "project")
     schematic = tmp_path / "project" / SCHEMATIC.name
     schematic.chmod(0o444)
     before = state(tmp_path / "project")
 
-    result = run(capsys, board, "--cache", recorded_cache, "--write")
+    result = run(capsys, board, "--cache", recorded_cache_file, "--write")
 
     assert result.code == 1
     assert columns(result.rows()) == RESOLVED
@@ -431,7 +412,7 @@ def test_a_schematic_that_cannot_be_written_exits_1_after_the_report(
 def test_an_edit_that_does_not_parse_back_exits_1_with_one_line(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
-    recorded_cache: Path,
+    recorded_cache_file: Path,
     tmp_path: Path,
 ) -> None:
     def broken(*args: object, **kwargs: object) -> NoReturn:
@@ -440,7 +421,7 @@ def test_an_edit_that_does_not_parse_back_exits_1_with_one_line(
     monkeypatch.setattr(cli, "write_corrections", broken)
     board = copy_fixture(tmp_path)
 
-    result = run(capsys, board, "--cache", recorded_cache, "--write")
+    result = run(capsys, board, "--cache", recorded_cache_file, "--write")
 
     assert result.code == 1
     assert result.stderr.splitlines()[-1] == (
@@ -456,13 +437,13 @@ def image_files(pairs: Sequence[Tuple[str, str]]) -> Set[str]:
 
 
 def test_images_draw_the_pairs_needing_a_look_and_leave_stdout_alone(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     images = tmp_path / "new" / "images"
-    report = run(capsys, BOARD, "--cache", recorded_cache, "--offline")
+    report = run(capsys, BOARD, "--cache", recorded_cache_file, "--offline")
 
     result = run(
-        capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+        capsys, BOARD, "--cache", recorded_cache_file, "--offline", "--images", images
     )
 
     assert result.code == 0
@@ -474,7 +455,7 @@ def test_images_draw_the_pairs_needing_a_look_and_leave_stdout_alone(
 
 
 def test_images_all_draws_every_pair(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     images = tmp_path / "images"
 
@@ -482,7 +463,7 @@ def test_images_all_draws_every_pair(
         capsys,
         BOARD,
         "--cache",
-        recorded_cache,
+        recorded_cache_file,
         "--offline",
         "--images",
         images,
@@ -494,14 +475,14 @@ def test_images_all_draws_every_pair(
 
 
 def test_images_with_write_draw_the_values_before_the_write(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     board = copy_fixture(tmp_path / "project")
     images = tmp_path / "images"
-    report = run(capsys, board, "--cache", recorded_cache)
+    report = run(capsys, board, "--cache", recorded_cache_file)
 
     result = run(
-        capsys, board, "--cache", recorded_cache, "--write", "--images", images
+        capsys, board, "--cache", recorded_cache_file, "--write", "--images", images
     )
 
     assert result.code == 0
@@ -519,14 +500,20 @@ def test_images_all_without_images_is_a_usage_error() -> None:
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes read-only directories")
 def test_an_unwritable_images_directory_exits_1_with_one_line_after_the_report(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     images = tmp_path / "images"
     images.mkdir()
     images.chmod(0o555)
     try:
         result = run(
-            capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+            capsys,
+            BOARD,
+            "--cache",
+            recorded_cache_file,
+            "--offline",
+            "--images",
+            images,
         )
     finally:
         images.chmod(0o755)
@@ -541,13 +528,13 @@ def test_an_unwritable_images_directory_exits_1_with_one_line_after_the_report(
 
 
 def test_an_images_path_that_is_a_file_exits_1_with_one_line(
-    capsys: pytest.CaptureFixture[str], recorded_cache: Path, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], recorded_cache_file: Path, tmp_path: Path
 ) -> None:
     images = tmp_path / "images"
     images.write_text("not a directory", "utf-8")
 
     result = run(
-        capsys, BOARD, "--cache", recorded_cache, "--offline", "--images", images
+        capsys, BOARD, "--cache", recorded_cache_file, "--offline", "--images", images
     )
 
     assert result.code == 1
@@ -663,18 +650,20 @@ def test_installed_console_script_runs():
     assert "JLCPCB_CORRECTION" in help_run.stdout
 
 
-def test_installed_command_prints_only_the_tsv_on_stdout(recorded_cache: Path) -> None:
+def test_installed_command_prints_only_the_tsv_on_stdout(
+    recorded_cache_file: Path,
+) -> None:
     script = Path(sysconfig.get_path("scripts")) / PROG
     # Any request would go to a proxy that refuses it at once.
     environment = {k: v for k, v in os.environ.items() if k.lower() != "no_proxy"}
     environment.update(
         HTTP_PROXY="http://127.0.0.1:9",
         HTTPS_PROXY="http://127.0.0.1:9",
-        XDG_CACHE_HOME=str(recorded_cache.parent / "unused"),
+        XDG_CACHE_HOME=str(recorded_cache_file.parent / "unused"),
     )
 
     completed = subprocess.run(
-        [str(script), str(BOARD), "--cache", str(recorded_cache)],
+        [str(script), str(BOARD), "--cache", str(recorded_cache_file)],
         capture_output=True,
         text=True,
         env=environment,

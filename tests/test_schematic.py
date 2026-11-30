@@ -20,8 +20,9 @@ from jlcpcb_corrections.schematic import (
     read_schematic,
 )
 
-FIXTURES = Path(__file__).parent / "fixtures"
-ROOT = FIXTURES / "reader" / "project.kicad_sch"
+from .recorded_easyeda import READER
+
+ROOT = READER / "project.kicad_sch"
 
 BomKey = Tuple[Optional[str], Optional[str], Optional[str]]
 # kikit.fab.jlcpcb.collectBom(components, lcsc_fields, ignore): BOM key to references.

@@ -4,14 +4,14 @@ from dataclasses import replace
 from functools import partial
 import os
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 import pytest
 
 from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections._vendor.jlcfootprint.resolver import Verdict
 from jlcpcb_corrections._vendor.kikit_sexpr import SExpr
-from jlcpcb_corrections.project import Part, Project, read_project
+from jlcpcb_corrections.project import Project
 from jlcpcb_corrections.resolve import (
     FetchProgress,
     PartResolution,
@@ -31,10 +31,9 @@ from jlcpcb_corrections.schematic import (
     SymbolNode,
 )
 
+from .helpers import parts_with_values, resolution_of, the_part
 from .recorded_easyeda import (
     FINAL_HTTP_ERROR,
-    HALSPA,
-    READER,
     RecordedEasyEda,
     fetcher,
     unreachable_client,
@@ -50,23 +49,6 @@ FIXTURE_REQUESTS = 1 + 2 * FIXTURE_CODES
 @pytest.fixture
 def cache(tmp_path: Path) -> Cache:
     return Cache(str(tmp_path / "jlcfootprint-cache.db"))
-
-
-@pytest.fixture(scope="module")
-def halspa() -> Project:
-    return read_project(HALSPA / "halspa.kicad_pcb", HALSPA / "halspa.kicad_sch")
-
-
-@pytest.fixture(scope="module")
-def resolved(halspa: Project, tmp_path_factory: pytest.TempPathFactory) -> Resolution:
-    cache = Cache(str(tmp_path_factory.mktemp("cache") / "jlcfootprint-cache.db"))
-    fetcher(RecordedEasyEda())(cache, [p.lcsc for p in halspa.parts])
-    return resolve_project(halspa, cache, offline=True)
-
-
-def resolution_of(resolution: Resolution, reference: str) -> PartResolution:
-    [part] = [p for p in resolution.parts if p.part.reference == reference]
-    return part
 
 
 def proposed(resolution: Resolution, reference: str) -> Optional[str]:
@@ -158,11 +140,6 @@ def test_leds_take_jlcfootprints_polarity_result(resolved: Resolution) -> None:
 )
 def test_correction_format(x: float, y: float, rotation: int, expected: str) -> None:
     assert format_correction(x, y, rotation) == expected
-
-
-def the_part(project: Project, reference: str) -> Part:
-    [part] = [p for p in project.parts if p.reference == reference]
-    return part
 
 
 def test_a_part_that_does_not_fit_gives_no_value(
@@ -354,28 +331,13 @@ def test_opening_the_cache_creates_its_directory(tmp_path: Path) -> None:
 # has two unit nodes.
 
 
-@pytest.fixture(scope="module")
-def reader() -> Project:
-    return read_project(READER / "project.kicad_pcb", READER / "project.kicad_sch")
-
-
-def with_values(
-    project: Project, values: Dict[str, Optional[str]]
-) -> List[PartResolution]:
-    return [
-        PartResolution(part, None, Verdict(), values[part.reference])
-        for part in project.parts
-        if part.reference in values
-    ]
-
-
 def group_of(groups: List[SymbolGroup], reference: str) -> SymbolGroup:
     [group] = [g for g in groups if reference in g.references]
     return group
 
 
 def test_a_node_shared_by_references_with_one_value_gets_it(reader: Project) -> None:
-    parts = with_values(reader, {"R10": "1;2;180", "R11": "1;2;180"})
+    parts = parts_with_values(reader, {"R10": "1;2;180", "R11": "1;2;180"})
 
     [group] = group_by_symbol(parts, reader.schematic)
 
@@ -387,7 +349,7 @@ def test_a_node_shared_by_references_with_one_value_gets_it(reader: Project) -> 
 def test_a_node_whose_references_differ_is_a_conflict_without_a_value(
     reader: Project,
 ) -> None:
-    parts = with_values(reader, {"R10": "1;2;180", "R11": ""})
+    parts = parts_with_values(reader, {"R10": "1;2;180", "R11": ""})
 
     [group] = group_by_symbol(parts, reader.schematic)
 
@@ -396,7 +358,7 @@ def test_a_node_whose_references_differ_is_a_conflict_without_a_value(
 
 
 def test_a_value_and_no_value_on_one_node_is_a_conflict(reader: Project) -> None:
-    parts = with_values(reader, {"R10": "1;2;180", "R11": None})
+    parts = parts_with_values(reader, {"R10": "1;2;180", "R11": None})
 
     [group] = group_by_symbol(parts, reader.schematic)
 
@@ -407,7 +369,7 @@ def test_a_value_and_no_value_on_one_node_is_a_conflict(reader: Project) -> None
 def test_references_without_a_value_leave_their_node_without_one(
     reader: Project,
 ) -> None:
-    parts = with_values(reader, {"R10": None, "R11": None})
+    parts = parts_with_values(reader, {"R10": None, "R11": None})
 
     [group] = group_by_symbol(parts, reader.schematic)
 
@@ -415,7 +377,7 @@ def test_references_without_a_value_leave_their_node_without_one(
 
 
 def test_every_unit_node_of_a_reference_gets_its_value(reader: Project) -> None:
-    parts = with_values(reader, {"U1": "0;0;270"})
+    parts = parts_with_values(reader, {"U1": "0;0;270"})
 
     [group] = group_by_symbol(parts, reader.schematic)
 
@@ -426,7 +388,7 @@ def test_every_unit_node_of_a_reference_gets_its_value(reader: Project) -> None:
 
 
 def test_each_checked_reference_is_in_exactly_one_group(reader: Project) -> None:
-    parts = with_values(reader, {p.reference: "" for p in reader.parts})
+    parts = parts_with_values(reader, {p.reference: "" for p in reader.parts})
 
     groups = group_by_symbol(parts, reader.schematic)
 
