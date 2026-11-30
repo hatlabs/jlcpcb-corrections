@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+
+language: en-GB
+
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+
+  # `./run vendor:jlcfootprint` and `./run vendor:kikit-sexpr` replace these
+  # upstream copies wholesale, so their review belongs upstream. The
+  # hand-kept README.md, __init__.py and kikit_sexpr.pyi beside them stay in.
+  path_filters:
+    - '!src/jlcpcb_corrections/_vendor/jlcfootprint/**'
+    - '!src/jlcpcb_corrections/_vendor/kikit_sexpr.py'
+    - '!src/jlcpcb_corrections/_vendor/kikit_sexpr.LICENCE'
+
+  path_instructions:
+    - path: '**/*'
+      instructions: |
+        ## Secrets and infrastructure must not be committed
+        This repository is public. Flag any real API key, token, password,
+        or a hostname, domain, IP address, internal URL or account name of a
+        private network, including in tests and README examples. Placeholders
+        are fine, and so are the public EasyEDA endpoints the tool calls.
+
+        ## Echo comments
+        Flag any comment that merely restates what the code already says.
+        Request removal, or replacement with a comment that explains *why*.
+
+  tools:
+    ruff:
+      enabled: true
+    markdownlint:
+      enabled: false
