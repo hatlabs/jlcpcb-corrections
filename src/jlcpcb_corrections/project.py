@@ -84,9 +84,9 @@ def read_board(path: Path) -> List[BoardFootprint]:
     """Read every footprint of a ``.kicad_pcb`` file, in file order."""
     with open(path, encoding="utf-8", newline="") as source:
         tree = parseSexprF(source)
-    footprints = []
+    footprints: List[BoardFootprint] = []
     for node in tree.items:
-        if _tag(node) != "footprint":
+        if not isinstance(node, SExpr) or _tag(node) != "footprint":
             continue
         # boardfile reads pads and courtyard but not the attributes; giving it each
         # node's own text keeps both readings of one footprint together.
@@ -168,14 +168,13 @@ def read_project(
     return project
 
 
-def _tag(node: object) -> Optional[str]:
-    if isinstance(node, SExpr) and node.items and isinstance(node.items[0], Atom):
-        return node.items[0].value
-    return None
+def _tag(node: SExpr) -> Optional[str]:
+    head = node.items[0] if node.items else None
+    return head.value if isinstance(head, Atom) else None
 
 
 def _attributes(footprint: SExpr) -> Set[str]:
     for child in footprint.items:
-        if _tag(child) == "attr":
+        if isinstance(child, SExpr) and _tag(child) == "attr":
             return {a.value for a in child.items[1:] if isinstance(a, Atom)}
     return set()

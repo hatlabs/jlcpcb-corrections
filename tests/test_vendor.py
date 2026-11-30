@@ -5,8 +5,12 @@ from pathlib import Path
 import pkgutil
 import socket
 import sys
+from typing import TYPE_CHECKING, Dict, List, NoReturn, Union
 
 import pytest
+
+if TYPE_CHECKING:
+    from jlcpcb_corrections._vendor.jlcfootprint.geometry import Pad
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JLCFOOTPRINT = "jlcpcb_corrections._vendor.jlcfootprint"
@@ -16,8 +20,8 @@ EASYEDA_UNIT_MM = 0.254
 
 
 @pytest.fixture
-def no_network(monkeypatch):
-    def refuse(*args, **kwargs):
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*args: object, **kwargs: object) -> NoReturn:
         raise AssertionError("network access attempted")
 
     monkeypatch.setattr(socket, "socket", refuse)
@@ -26,7 +30,7 @@ def no_network(monkeypatch):
 
 
 @pytest.fixture
-def fresh_jlcfootprint(monkeypatch):
+def fresh_jlcfootprint(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unload the vendored package so the test imports it anew; teardown restores it."""
     for name in list(sys.modules):
         if name == JLCFOOTPRINT or name.startswith(JLCFOOTPRINT + "."):
@@ -35,8 +39,8 @@ def fresh_jlcfootprint(monkeypatch):
 
 
 def test_every_jlcfootprint_module_imports_without_pcbnew(
-    fresh_jlcfootprint, no_network
-):
+    fresh_jlcfootprint: None, no_network: None
+) -> None:
     package = importlib.import_module(JLCFOOTPRINT)
     names = {info.name for info in pkgutil.iter_modules(package.__path__)}
     for name in sorted(names):
@@ -47,7 +51,7 @@ def test_every_jlcfootprint_module_imports_without_pcbnew(
     assert "wx" not in sys.modules
 
 
-def _chip_pads_mm():
+def _chip_pads_mm() -> List["Pad"]:
     from jlcpcb_corrections._vendor.jlcfootprint.geometry import Pad
 
     return [
@@ -56,7 +60,7 @@ def _chip_pads_mm():
     ]
 
 
-def _raw_pad(number, x_mm):
+def _raw_pad(number: str, x_mm: float) -> Dict[str, Union[str, float]]:
     """One pad in EasyEDA's raw canvas units (10 mil), as the cache stores it."""
     return {
         "number": number,
@@ -72,8 +76,8 @@ def _raw_pad(number, x_mm):
 
 
 def test_resolve_record_judges_a_matching_chip_offline(
-    fresh_jlcfootprint, no_network
-):
+    fresh_jlcfootprint: None, no_network: None
+) -> None:
     from jlcpcb_corrections._vendor.jlcfootprint.easyeda_parse import ComponentRecord
     from jlcpcb_corrections._vendor.jlcfootprint.resolving import resolve_record
 
@@ -94,8 +98,8 @@ def test_resolve_record_judges_a_matching_chip_offline(
 
 
 def test_resolve_record_without_easyeda_data_is_unknown(
-    fresh_jlcfootprint, no_network
-):
+    fresh_jlcfootprint: None, no_network: None
+) -> None:
     from jlcpcb_corrections._vendor.jlcfootprint.easyeda_parse import ComponentRecord
     from jlcpcb_corrections._vendor.jlcfootprint.resolving import resolve_record
 
@@ -110,7 +114,7 @@ def test_resolve_record_without_easyeda_data_is_unknown(
     assert verdict.origin is None
 
 
-def test_kikit_sexpr_round_trips_a_schematic_byte_for_byte():
+def test_kikit_sexpr_round_trips_a_schematic_byte_for_byte() -> None:
     from jlcpcb_corrections._vendor.kikit_sexpr import parseSexprF
 
     path = FIXTURES / "kikit_bottom_sheet.kicad_sch"
@@ -120,19 +124,26 @@ def test_kikit_sexpr_round_trips_a_schematic_byte_for_byte():
     assert str(tree).encode("utf-8") == path.read_bytes()
 
 
-def test_kikit_sexpr_exposes_symbol_properties():
-    from jlcpcb_corrections._vendor.kikit_sexpr import SExpr, findNode, parseSexprF
+def test_kikit_sexpr_exposes_symbol_properties() -> None:
+    from jlcpcb_corrections._vendor.kikit_sexpr import (
+        Atom,
+        SExpr,
+        findNode,
+        parseSexprF,
+    )
 
     path = FIXTURES / "kikit_bottom_sheet.kicad_sch"
     with path.open(encoding="utf-8", newline="") as source:
         tree = parseSexprF(source)
 
     symbol = findNode(tree.items, "symbol")
-    properties = {
-        node[1].value: node[2].value
-        for node in symbol.items
-        if isinstance(node, SExpr) and node[0] == "property"
-    }
+    assert symbol is not None
+    properties: Dict[str, str] = {}
+    for node in symbol.items:
+        if isinstance(node, SExpr) and node[0] == "property":
+            name, value = node[1], node[2]
+            assert isinstance(name, Atom) and isinstance(value, Atom)
+            properties[name.value] = value.value
 
     assert properties["Reference"] == "R3"
     assert properties["LCSC"] == "LCSC_R3/R4"

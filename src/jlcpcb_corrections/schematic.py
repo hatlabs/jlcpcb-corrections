@@ -261,9 +261,8 @@ def _child_value(node: SExpr, name: str) -> Optional[str]:
 
 
 def _atom(node: SExpr, index: int) -> Optional[str]:
-    if len(node.items) > index and isinstance(node.items[index], Atom):
-        return node.items[index].value
-    return None
+    item = node.items[index] if len(node.items) > index else None
+    return item.value if isinstance(item, Atom) else None
 
 
 def _int_or_none(value: Optional[str]) -> Optional[int]:

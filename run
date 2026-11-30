@@ -49,6 +49,13 @@ function test:py39 {
   "$PY39_ENV/bin/python" -m pytest "$@"
 }
 
+function typecheck {
+  #@ Type-check src and tests with pyright in strict mode (arguments go to pyright)
+  #@ Category: Development
+  uv sync --extra dev --quiet
+  .venv/bin/pyright "$@"
+}
+
 function install {
   #@ Install the jlcpcb-corrections command from this checkout with uv tool
   #@ Category: Development

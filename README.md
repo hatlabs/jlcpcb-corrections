@@ -31,6 +31,7 @@ The X/Y values for bottom-side parts are correct only with a KiKit version that 
 uv sync --extra dev
 ./run test          # the test suite
 ./run test:py39     # the test suite under Python 3.9
+./run typecheck     # pyright in strict mode over src and tests
 ./run help          # all commands
 ```
 

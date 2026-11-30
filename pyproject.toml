@@ -23,7 +23,10 @@ dependencies = [
 jlcpcb-corrections = "jlcpcb_corrections.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=7.0",
+]
 
 [tool.setuptools.dynamic]
 version = {attr = "jlcpcb_corrections.__version__"}
@@ -33,3 +36,11 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["src/jlcpcb_corrections/_vendor"]
+typeCheckingMode = "strict"
+pythonVersion = "3.9"
+venvPath = "."
+venv = ".venv"

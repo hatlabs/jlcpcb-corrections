@@ -1,6 +1,6 @@
 # Vendored components
 
-Third-party code kept here verbatim. Nothing in this directory is edited by hand except this README and `__init__.py`: a fix goes upstream, and the copy is replaced by re-vendoring. Both components are MIT-licensed, and each licence file sits beside its code, following the layout pip's vendoring uses: a vendored package holds its licence, a vendored module has a `<module>.LICENCE` next to it.
+Third-party code kept here verbatim. Nothing in this directory is edited by hand except this README, `__init__.py` and the type stub `kikit_sexpr.pyi`: a fix goes upstream, and the copy is replaced by re-vendoring. Both components are MIT-licensed, and each licence file sits beside its code, following the layout pip's vendoring uses: a vendored package holds its licence, a vendored module has a `<module>.LICENCE` next to it.
 
 ## jlcfootprint
 
@@ -28,6 +28,8 @@ The snapshot is pinned because PR 918 is unmerged and the package is not publish
 
 The module needs only the standard library. It parses and writes KiCad's S-expression files preserving all whitespace, so an unchanged tree is written back byte for byte.
 
+The module carries no type annotations, so `kikit_sexpr.pyi` beside it declares the names this package uses, for pyright's strict mode. It is ours, not upstream's: re-vendoring leaves it in place, and a changed API means updating it by hand.
+
 ## Updating
 
 Re-vendoring is a deliberate step, made in its own commit:
@@ -42,4 +44,4 @@ Each command clones the source into a fresh temporary directory without running 
 1. Review `git diff` of the vendored files.
 2. For jlcfootprint, check the package still imports nothing outside itself beyond `requests`; a new dependency must be added to `pyproject.toml` or the update stopped.
 3. Record the new commit, its date and the PR or release it corresponds to in this file.
-4. Run `./run test` and `./run test:py39`.
+4. Run `./run test`, `./run test:py39` and `./run typecheck`.
