@@ -63,6 +63,7 @@ LINE_HEIGHT = 1.4
 NOTE_CHARS = 105  # per line of notes at SMALL_FONT
 GAP = 10.0
 SWATCH = 14.0
+SWATCH_HEIGHT = SMALL_FONT * 0.8  # about the legend text's cap height
 STROKE = 1.0
 KICAD_STROKE = 1.5
 PIN1_STROKE = 3.0
@@ -71,10 +72,14 @@ MARGIN_FRACTION = 0.08  # of the parts' larger extent, around the drawing
 MARGIN_MM = 0.2
 PIN1_DOT = (2.5, 6.0, 0.2)  # radius: least, most, fraction of the pad's smaller side
 PLUS_SIZE = (6.0, 12.0, 0.5)  # likewise, the + mark's arm length
+# Corner radius by pad shape, a fraction of the pad's smaller side: an oval ends
+# in half circles.
+CORNER_RADIUS = {"oval": 0.5, "roundrect": 0.25}
 ORIGIN_RING = 5.0
 ORIGIN_CROSS = 8.0
 SCALE_BAR_STEPS_MM = (0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
 SCALE_BAR_MIN_PX = 60.0
+SCALE_BAR_LABEL_DROP = SMALL_FONT / 3  # centres the label's text on the bar
 FILL_OPACITY = 0.35
 KICAD_COLOUR = "#212529"
 TEXT_COLOUR = "#212529"
@@ -592,7 +597,7 @@ def _pad(canvas: _Canvas, pad: Outline, extra: str = "") -> str:
             f'<ellipse cx="{_n(cx)}" cy="{_n(cy)}" rx="{_n(width / 2)}" '
             f'ry="{_n(height / 2)}"{turn}{number}{extra}/>'
         )
-    radius = {"oval": 0.5, "roundrect": 0.25}.get(pad.shape, 0.0) * min(width, height)
+    radius = CORNER_RADIUS.get(pad.shape, 0.0) * min(width, height)
     rounded = f' rx="{_n(radius)}"' if radius else ""
     return (
         f'<rect x="{_n(cx - width / 2)}" y="{_n(cy - height / 2)}" '
@@ -678,7 +683,11 @@ def _scale_bar(canvas: _Canvas, y: float) -> List[str]:
         f'<path d="M {_n(MARGIN)} {_n(y)} H {_n(x2)}" stroke="{KICAD_COLOUR}" '
         f'stroke-width="{MARK_STROKE}"/>',
         _text(
-            x2 + GAP / 2, y + SMALL_FONT / 3, f"{length:g} mm", SMALL_FONT, MUTED_COLOUR
+            x2 + GAP / 2,
+            y + SCALE_BAR_LABEL_DROP,
+            f"{length:g} mm",
+            SMALL_FONT,
+            MUTED_COLOUR,
         ),
     ]
 
@@ -686,8 +695,8 @@ def _scale_bar(canvas: _Canvas, y: float) -> List[str]:
 def _swatch(baseline: float, fill: str, stroke: str) -> str:
     opacity = f' fill-opacity="{FILL_OPACITY}"' if fill != "none" else ""
     return (
-        f'<rect x="{_n(MARGIN)}" y="{_n(baseline - SMALL_FONT * 0.8)}" '
-        f'width="{_n(SWATCH)}" height="{_n(SMALL_FONT * 0.8)}" fill="{fill}"{opacity} '
+        f'<rect x="{_n(MARGIN)}" y="{_n(baseline - SWATCH_HEIGHT)}" '
+        f'width="{_n(SWATCH)}" height="{_n(SWATCH_HEIGHT)}" fill="{fill}"{opacity} '
         f'stroke="{stroke}" stroke-width="{KICAD_STROKE}"/>'
     )
 
