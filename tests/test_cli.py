@@ -14,6 +14,7 @@ from click.testing import CliRunner
 import pytest
 
 from jlcpcb_corrections import __version__, cli
+from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
 from jlcpcb_corrections.cli import main
 from jlcpcb_corrections.project import Project, read_project
 from jlcpcb_corrections.resolve import fetch_missing
@@ -146,6 +147,7 @@ def test_help_describes_the_tool():
         "--corrections",
         "--cache",
         "--offline",
+        "--refresh",
         "--write",
         "--images",
         "--images-all",
@@ -199,6 +201,45 @@ def test_a_run_fetches_what_the_cache_lacks_and_shows_progress(
     progress = [line for line in result.stderr.splitlines() if "EasyEDA" in line]
     assert progress[0].startswith("EasyEDA: 7 parts to look up, ")
     assert progress[-1] == f"EasyEDA: done, {len(network.requests)} requests"
+
+
+def test_refresh_empties_the_cache_and_fetches_every_part_again(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    recorded_cache_file: Path,
+    tmp_path: Path,
+) -> None:
+    cache = tmp_path / "cache.db"
+    shutil.copy(recorded_cache_file, cache)
+    Cache(str(cache)).store_lookup_miss("C99999999")  # another project's part
+    network = RecordedEasyEda()
+    use_network(monkeypatch, network)
+    codes = sorted({part.lcsc for part in read_project(BOARD, SCHEMATIC).parts})
+
+    cached = run(capsys, BOARD, "--cache", cache)
+    asked_before = list(network.requests)
+    result = run(capsys, BOARD, "--cache", cache, "--refresh")
+
+    assert (cached.code, result.code) == (0, 0)
+    assert asked_before == []
+    [lookup, *documents] = network.requests
+    assert sorted(lookup.split()[1:]) == codes
+    assert len(documents) == 2 * len(codes), "a footprint and a symbol each"
+    assert columns(result.rows()) == RESOLVED
+    assert Cache(str(cache)).status("C99999999") is None
+
+
+def test_refresh_with_offline_is_a_usage_error(tmp_path: Path) -> None:
+    cache = tmp_path / "cache.db"
+    Cache(str(cache)).store_lookup_miss("C99999999")
+
+    result = CliRunner().invoke(
+        main, [str(BOARD), "--cache", str(cache), "--refresh", "--offline"]
+    )
+
+    assert result.exit_code == 2
+    assert "--refresh cannot be used with --offline" in result.output
+    assert Cache(str(cache)).status("C99999999") == "none", "the cache is kept"
 
 
 def test_a_backoff_shows_its_wait_in_the_progress(

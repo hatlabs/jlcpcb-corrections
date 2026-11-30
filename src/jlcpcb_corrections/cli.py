@@ -107,6 +107,13 @@ def _single_field_name(
     help="Use the cache only; parts it lacks come out unknown.",
 )
 @click.option(
+    "--refresh",
+    is_flag=True,
+    help="Empty the whole cache file before fetching, so this run fetches every "
+    "part again, and every other project sharing the cache fetches its parts again "
+    "on its next run.",
+)
+@click.option(
     "--write",
     is_flag=True,
     help="Set the correction fields in the schematic files to the values printed.",
@@ -131,6 +138,7 @@ def main(
     corrections: str,
     cache: Optional[Path],
     offline: bool,
+    refresh: bool,
     write: bool,
     images: Optional[Path],
     images_all: bool,
@@ -147,6 +155,8 @@ def main(
     """
     if images_all and images is None:
         raise click.UsageError("--images-all needs --images DIR")
+    if refresh and offline:
+        raise click.UsageError("--refresh cannot be used with --offline")
     root = board.with_suffix(".kicad_sch") if schematic is None else schematic
     try:
         project = read_project(board, root, fields, corrections)
@@ -164,6 +174,8 @@ def main(
     cache_path = default_cache_path() if cache is None else cache
     try:
         parts_cache = open_cache(cache_path)
+        if refresh:
+            parts_cache.clear()
     except (OSError, sqlite3.Error) as error:
         raise click.ClickException(f"cannot open the cache {cache_path}: {error}")
     progress = ProgressDisplay(sys.stderr, sys.stderr.isatty())

@@ -32,7 +32,7 @@ stdout carries only a TSV table, one row per checked part in natural reference o
 
 Progress, a summary (parts by status, how many values would change, conflicts) and the parts that are not checked go to stderr.
 
-EasyEDA's data for each LCSC number is fetched once, about one request a second, and kept in a cache file shared by every project, by default `jlcpcb-corrections/jlcfootprint-cache.db` under `$XDG_CACHE_HOME` or `~/.cache`. A first run on a board with a hundred distinct parts takes a few minutes; later runs read the cache.
+EasyEDA's data for each LCSC number is fetched once, about one request a second, and kept in a cache file shared by every project, by default `jlcpcb-corrections/jlcfootprint-cache.db` under `$XDG_CACHE_HOME` or `~/.cache`. A first run on a board with a hundred distinct parts takes a few minutes; later runs read the cache. A part's cached data is not fetched again by itself, so after JLC revises a footprint run once with `--refresh`.
 
 | Option | Effect |
 | --- | --- |
@@ -41,6 +41,7 @@ EasyEDA's data for each LCSC number is fetched once, about one request a second,
 | `--corrections NAME` | Symbol field holding the correction (default `JLCPCB_CORRECTION`); a single name, not a comma-separated list as KiKit accepts, since it is the field written |
 | `--cache PATH` | Cache file to use instead of the default |
 | `--offline` | Use the cache only; parts it lacks are `unknown` |
+| `--refresh` | Empty the whole cache file before fetching, so this run fetches every part again; every other project sharing the cache fetches its parts again on its next run too. Not with `--offline` |
 | `--write` | Set the correction fields in the `.kicad_sch` files to the values printed (see below) |
 | `--images DIR` | Write review images into `DIR` for the footprint and part pairs that need a look (see below) |
 | `--images-all` | With `--images`, draw every pair |
