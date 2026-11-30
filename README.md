@@ -53,7 +53,7 @@ The exit status is 0 when the run completes, whatever the verdicts; 1 when a fil
 jlcpcb-corrections my-board.kicad_pcb --write > corrections.tsv
 ```
 
-With `--write` the schematic files get the values the TSV shows; the TSV itself is the same as without it. Every symbol of a green or yellow part gets its value, all units of a multi-unit part included, since KiKit reads the field from the last unit. Red, unknown and conflicting parts are not touched, so a value set by hand on them stays. A field that exists changes only its value text. A missing one is added as a copy of the symbol's hidden LCSC field (the first `--field` that is there and hidden, else any hidden field), so it is hidden and formatted as the KiCad version that saved the file writes fields; a symbol with no hidden field to copy is left as it is and reported. A zero correction empties the field and adds none. Nothing else in the files changes, and files without a change are not rewritten, so a second run changes nothing.
+With `--write` the schematic files get the values the TSV shows; the TSV itself is the same as without it. Every symbol of a green or yellow part gets its value, all units of a multi-unit part included, since KiKit reads the field from the last unit. Red, unknown and conflicting parts are not touched, so a value set by hand on them stays, even one set on a bottom-side part for an older KiKit (see [KiKit version](#kikit-version)). A field that exists changes only its value text. A missing one is added as a copy of the symbol's hidden LCSC field (the first `--field` that is there and hidden, else any hidden field), so it is hidden and formatted as the KiCad version that saved the file writes fields; a symbol with no hidden field to copy is left as it is and reported. A zero correction empties the field and adds none. Nothing else in the files changes, and files without a change are not rewritten, so a second run changes nothing.
 
 Each changed file is replaced whole through a temporary file and a rename, after every changed file has been checked to parse back. A summary of the fields changed and added and the files written goes to stderr. KiCad lock files in the project directory produce a warning but do not stop the write: reload the schematic in eeschema before saving it there, or eeschema writes its older copy over the new values.
 
@@ -73,7 +73,9 @@ A pair without JLC data shows its KiCad pads and the reason. `DIR` is created if
 
 ## KiKit version
 
-The X/Y values for bottom-side parts are correct only with a KiKit version that applies `JLCPCB_CORRECTION` in the same frame on both board sides, so that one value per LCSC part holds on the top and on the bottom. That fix to KiKit is in progress. With a KiKit release that lacks it, bottom-side parts whose correction has a non-zero X or Y can be placed off; only the X/Y part is affected, not the rotation.
+The values for bottom-side parts are correct only with a KiKit version that applies `JLCPCB_CORRECTION` in the same frame on both board sides, so that one value per LCSC part holds on the top and on the bottom. That fix to KiKit is in progress; it negates the Y offset of bottom-side parts. With a KiKit that lacks it, bottom-side parts whose correction has a non-zero Y are placed off; X and rotation are not affected.
+
+A value set by hand on a bottom-side part for such a KiKit therefore needs its Y negated once when moving to the fixed KiKit. The tool replaces the values of green and yellow parts but keeps those of red, unknown and conflicting parts, so those must be flipped by hand. The review images draw a red or conflicting part's JLC pads under its kept value, which shows whether that value lands.
 
 ## Development
 
