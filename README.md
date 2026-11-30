@@ -4,13 +4,11 @@ JLCPCB places each part by the EasyEDA footprint of its LCSC number, not by the 
 
 ## Installation
 
-From a checkout of this repository:
-
 ```bash
-uv tool install .
+uv tool install git+https://github.com/hatlabs/jlcpcb-corrections
 ```
 
-`./run install` does the same, reinstalling over an earlier version.
+From a checkout, `./run install` installs the working tree, reinstalling over an earlier version.
 
 ## Usage
 
