@@ -161,9 +161,8 @@ def default_cache_path() -> Path:
     return Path(base) / CACHE_DIRECTORY / cache_file.FILENAME
 
 
-def open_cache(path: Optional[Path] = None) -> Cache:
-    """Open the cache file at ``path`` (default: :func:`default_cache_path`)."""
-    path = default_cache_path() if path is None else path
+def open_cache(path: Path) -> Cache:
+    """Open the cache file at ``path``, creating its directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     return Cache(str(path))
 
