@@ -308,6 +308,22 @@ def test_progress_elsewhere_prints_sparse_lines_and_the_last_state() -> None:
     ]
 
 
+def test_a_backoff_is_printed_at_once_naming_its_wait() -> None:
+    stream = io.StringIO()
+    clock = FakeClock()
+    display = ProgressDisplay(stream, tty=False, clock=clock, interval=10.0)
+    refused = FetchProgress(0, 3, 3, 1, 2.4, backoff=120.0)
+
+    display.update(progress(1, 0, 0, 0))  # printed: the first
+    clock.now = 1.0
+    display.update(refused)  # within the interval, printed all the same
+
+    assert stream.getvalue().splitlines() == [
+        format_progress(progress(1, 0, 0, 0)),
+        "EasyEDA request failed; waiting 120 s before retrying",
+    ]
+
+
 def test_progress_elsewhere_does_not_repeat_a_printed_last_state() -> None:
     stream = io.StringIO()
     display = ProgressDisplay(stream, tty=False, clock=FakeClock(), interval=10.0)

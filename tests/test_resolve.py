@@ -9,6 +9,7 @@ from typing import List, Optional
 import pytest
 
 from jlcpcb_corrections._vendor.jlcfootprint.cache import Cache
+from jlcpcb_corrections._vendor.jlcfootprint.easyeda_client import BACKOFF_S
 from jlcpcb_corrections._vendor.jlcfootprint.resolver import Verdict
 from jlcpcb_corrections._vendor.kikit_sexpr import SExpr
 from jlcpcb_corrections.project import Project
@@ -240,6 +241,27 @@ def test_progress_reports_the_queue_as_it_drains(
     assert first.seconds > 0
     assert last == FetchProgress(0, 0, 0, FIXTURE_REQUESTS, 0.0)
     assert [r.requests for r in reports] == sorted(r.requests for r in reports)
+
+
+def test_a_refused_request_waits_out_the_backoff_then_is_asked_again(
+    halspa: Project, cache: Cache
+) -> None:
+    waits: List[float] = []
+    reports: List[FetchProgress] = []
+
+    def record(seconds: float) -> bool:
+        waits.append(seconds)
+        return False
+
+    network = RecordedEasyEda(refusals=1)
+    outcome = fetcher(network, reports, wait=record)(
+        cache, [p.lcsc for p in halspa.parts]
+    )
+
+    assert waits == [BACKOFF_S[0]]
+    assert [r.backoff for r in reports if r.backoff] == [BACKOFF_S[0]]
+    assert (outcome.stopped, outcome.requests) == (None, FIXTURE_REQUESTS + 1)
+    assert all(cache.needs(p.lcsc) == set() for p in halspa.parts)
 
 
 def test_a_failed_request_is_asked_again_on_the_next_run(

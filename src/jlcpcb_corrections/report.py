@@ -168,7 +168,13 @@ def duplicate_references(project: Project) -> List[str]:
 
 
 def format_progress(progress: FetchProgress) -> str:
-    """One line for the fetch's state: what is queued and the time it may take."""
+    """One line for the fetch's state: what is queued and the time it may take.
+
+    During a backoff the line names the wait instead.
+    """
+    if progress.backoff:
+        wait = f"{progress.backoff:.0f} s"
+        return f"EasyEDA request failed; waiting {wait} before retrying"
     if not _queued(progress):
         return f"EasyEDA: done, {progress.requests} requests"
     return (
@@ -185,7 +191,8 @@ def _queued(progress: FetchProgress) -> int:
 class ProgressDisplay:
     """Fetch progress: one line updated in place on a terminal, else sparse lines.
 
-    Nothing is shown when there is nothing to fetch.
+    Nothing is shown when there is nothing to fetch.  A backoff is printed at once,
+    since nothing else is reported while it lasts.
     """
 
     def __init__(
@@ -208,7 +215,11 @@ class ProgressDisplay:
             return
         if self.tty:
             self._write(f"\r{format_progress(progress)}\x1b[K")
-        elif not self.shown or self.clock() - self.printed_at >= self.interval:
+        elif (
+            progress.backoff
+            or not self.shown
+            or self.clock() - self.printed_at >= self.interval
+        ):
             self._print(progress)
         else:
             self.held = progress

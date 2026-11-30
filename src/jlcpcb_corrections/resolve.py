@@ -57,16 +57,21 @@ CACHE_DIRECTORY = "jlcpcb-corrections"
 
 
 class FetchProgress(NamedTuple):
-    """What is still queued, reported after each answer."""
+    """What is still queued, reported after each answer and when a backoff starts."""
 
     lookups: int  # LCSC numbers waiting for the batch lookup
     footprints: int  # footprint documents waiting
     symbols: int  # symbol documents waiting
     requests: int  # requests made so far, retries included
     seconds: float  # a rough estimate of the time the queued requests take
+    # The seconds a failed EasyEDA request makes the fetch wait before asking again; 0
+    # when it is not waiting.
+    backoff: float = 0.0
 
 
 ProgressCallback = Callable[[FetchProgress], None]
+# A stop-aware sleep: waits up to the seconds given, True when asked to stop.
+Wait = Callable[[float], bool]
 
 
 @dataclass
@@ -181,14 +186,17 @@ def fetch_missing(
     client: Optional[EasyEdaClient] = None,
     progress: Optional[ProgressCallback] = None,
     clock: Callable[[], float] = time.monotonic,
+    wait: Optional[Wait] = None,
 ) -> FetchOutcome:
     """Fetch from EasyEDA what the cache lacks for ``codes``, on this thread.
 
     The lookup, footprint and symbol answers go into ``cache`` as they arrive.  A
     failed request stores nothing, so the part is asked for again next time.
-    ``clock`` paces the requests; tests give one that runs ahead.
+    ``clock`` paces the requests; tests give one that runs ahead.  ``wait``, when
+    given, sleeps through EasyEDA's backoffs in place of the worker; tests give one
+    that returns at once.
     """
-    return _Fetch(cache, client or EasyEdaClient(), progress, clock).run(codes)
+    return _Fetch(cache, client or EasyEdaClient(), progress, clock, wait).run(codes)
 
 
 class _Fetch:
@@ -200,6 +208,7 @@ class _Fetch:
         client: EasyEdaClient,
         progress: Optional[ProgressCallback],
         clock: Callable[[], float],
+        wait: Optional[Wait],
     ) -> None:
         self.cache = cache
         self.client = client
@@ -217,8 +226,9 @@ class _Fetch:
             on_tripped=self._on_tripped,
             clock=clock,
         )
+        self.wait = wait or self.worker.wait_for
         client.acquire = self.worker.acquire
-        client.wait = self.worker.wait_for
+        client.wait = self._back_off
 
     def run(self, codes: Sequence[str]) -> FetchOutcome:
         requests_before = self.client.requests
@@ -291,7 +301,12 @@ class _Fetch:
             "unknown until the next run"
         )
 
-    def _report(self) -> None:
+    def _back_off(self, seconds: float) -> bool:
+        """The client's wait after a failed request: reported, then slept through."""
+        self._report(backoff=seconds)
+        return self.wait(seconds)
+
+    def _report(self, backoff: float = 0.0) -> None:
         if self.progress is None:
             return
         counts = self.worker.counts()
@@ -302,6 +317,7 @@ class _Fetch:
                 symbols=counts["symbols"],
                 requests=self.client.requests,
                 seconds=self.worker.estimate_seconds(),
+                backoff=backoff,
             )
         )
 

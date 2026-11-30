@@ -12,13 +12,14 @@ from jlcpcb_corrections._vendor.jlcfootprint.easyeda_client import (
     DOCUMENT_URL,
     EasyEdaClient,
 )
-from jlcpcb_corrections.resolve import Fetch, FetchProgress, fetch_missing
+from jlcpcb_corrections.resolve import Fetch, FetchProgress, Wait, fetch_missing
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EASYEDA = FIXTURES / "easyeda"
 HALSPA = FIXTURES / "resolve"
 READER = FIXTURES / "reader"
 FINAL_HTTP_ERROR = 418  # a status the client neither retries nor backs off on
+RATE_LIMITED = 429  # a status the client backs off on, then asks again
 # The EasyEDA answer to a uuid it has no document for.
 NOT_FOUND = {"success": False, "code": 404, "message": "Component not found"}
 # A document EasyEDA serves that holds neither pads nor pins: unreadable, final.
@@ -65,6 +66,7 @@ class RecordedEasyEda:
         failing: Sequence[str] = (),
         absent: Sequence[str] = (),
         unreadable: Sequence[str] = (),
+        refusals: int = 0,
     ) -> None:
         recorded = json.loads((EASYEDA / "devices.json").read_text("utf-8"))
         self.devices: List[RecordedDevice] = recorded["body"]["result"]
@@ -74,6 +76,13 @@ class RecordedEasyEda:
         self.failing: Set[str] = set(failing)
         self.absent: Set[str] = set(absent)
         self.unreadable: Set[str] = set(unreadable)
+        self.refusals = refusals  # how many requests, from the first, get HTTP 429
+
+    def _refused(self) -> bool:
+        if self.refusals:
+            self.refusals -= 1
+            return True
+        return False
 
     def post(
         self,
@@ -86,6 +95,8 @@ class RecordedEasyEda:
         codes = json_body["codes"]
         assert isinstance(codes, list)
         self.requests.append(f"lookup {' '.join(codes)}")
+        if self._refused():
+            return Response(RATE_LIMITED)
         found = [d for d in self.devices if d["product_code"] in codes]
         return Response(body={"success": True, "code": 0, "result": found})
 
@@ -93,6 +104,8 @@ class RecordedEasyEda:
         uuid = url.rsplit("/", 1)[1]
         assert url == DOCUMENT_URL.format(uuid=uuid)
         self.requests.append(f"document {uuid}")
+        if self._refused():
+            return Response(RATE_LIMITED)
         if uuid in self.failing or "*" in self.failing:
             return Response(FINAL_HTTP_ERROR)
         path = EASYEDA / "components" / f"{uuid}.json"
@@ -138,8 +151,15 @@ class RacingClock:
         return self.now
 
 
+def no_wait(seconds: float) -> bool:
+    """A backoff that ends at once, never asked to stop."""
+    return False
+
+
 def fetcher(
-    network: RecordedEasyEda, progress: Optional[List[FetchProgress]] = None
+    network: RecordedEasyEda,
+    progress: Optional[List[FetchProgress]] = None,
+    wait: Wait = no_wait,
 ) -> Fetch:
     """fetch_missing on the recorded network, paced by a clock that runs ahead."""
     return partial(
@@ -147,4 +167,5 @@ def fetcher(
         client=network.client(),
         progress=None if progress is None else progress.append,
         clock=RacingClock(),
+        wait=wait,
     )

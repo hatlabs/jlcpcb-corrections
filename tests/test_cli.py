@@ -24,8 +24,8 @@ from .helpers import OLD_NS, state
 from .recorded_easyeda import (
     HALSPA,
     READER,
-    RacingClock,
     RecordedEasyEda,
+    fetcher,
     unreachable_client,
 )
 
@@ -102,11 +102,7 @@ def columns(rows: Sequence[Sequence[str]], count: int = 3) -> List[Tuple[str, ..
 
 
 def use_network(monkeypatch: pytest.MonkeyPatch, network: RecordedEasyEda) -> None:
-    monkeypatch.setattr(
-        cli,
-        "fetch_missing",
-        partial(fetch_missing, client=network.client(), clock=RacingClock()),
-    )
+    monkeypatch.setattr(cli, "fetch_missing", fetcher(network))
 
 
 def copy_fixture(tmp_path: Path, old: str = "", new: str = "") -> Path:
@@ -202,6 +198,23 @@ def test_a_run_fetches_what_the_cache_lacks_and_shows_progress(
     progress = [line for line in result.stderr.splitlines() if "EasyEDA" in line]
     assert progress[0].startswith("EasyEDA: 7 parts to look up, ")
     assert progress[-1] == f"EasyEDA: done, {len(network.requests)} requests"
+
+
+def test_a_backoff_shows_its_wait_in_the_progress(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # The first request, the batch lookup, gets HTTP 429: the client's first
+    # backoff step is 60 s.
+    use_network(monkeypatch, RecordedEasyEda(refusals=1))
+
+    result = run(capsys, BOARD, "--cache", tmp_path / "cache.db")
+
+    assert result.code == 0
+    assert columns(result.rows()) == RESOLVED
+    progress = [line for line in result.stderr.splitlines() if "EasyEDA" in line]
+    assert progress[1] == "EasyEDA request failed; waiting 60 s before retrying"
 
 
 def test_a_red_part_keeps_its_current_value(
