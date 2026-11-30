@@ -41,8 +41,19 @@ EasyEDA's data for each LCSC number is fetched once, about one request a second,
 | `--corrections NAME` | Symbol field holding the correction (default `JLCPCB_CORRECTION`) |
 | `--cache PATH` | Cache file to use instead of the default |
 | `--offline` | Use the cache only; parts it lacks are `unknown` |
+| `--write` | Set the correction fields in the `.kicad_sch` files to the values printed (see below) |
 
-The exit status is 0 when the run completes, whatever the verdicts; 1 when a file is missing or cannot be read, a reference is placed more than once, or fetching from EasyEDA stopped after repeated failures (the rows are still printed); 2 for a usage error.
+The exit status is 0 when the run completes, whatever the verdicts; 1 when a file is missing or cannot be read, a reference is placed more than once, fetching from EasyEDA stopped after repeated failures (the rows are still printed), or `--write` could not write every value (the other files are still written); 2 for a usage error.
+
+### Writing the fields
+
+```bash
+jlcpcb-corrections my-board.kicad_pcb --write > corrections.tsv
+```
+
+With `--write` the schematic files get the values the TSV shows; the TSV itself is the same as without it. Every symbol of a green or yellow part gets its value, all units of a multi-unit part included, since KiKit reads the field from the last unit. Red, unknown and conflicting parts are not touched, so a value set by hand on them stays. A field that exists changes only its value text. A missing one is added as a copy of the symbol's hidden LCSC field (the first `--field` that is there and hidden, else any hidden field), so it is hidden and formatted as the KiCad version that saved the file writes fields; a symbol with no hidden field to copy is left as it is and reported. A zero correction empties the field and adds none. Nothing else in the files changes, and files without a change are not rewritten, so a second run changes nothing.
+
+Each changed file is replaced whole through a temporary file and a rename, after every changed file has been checked to parse back. A summary of the fields changed and added and the files written goes to stderr. KiCad lock files in the project directory produce a warning but do not stop the write: reload the schematic in eeschema before saving it there, or eeschema writes its older copy over the new values.
 
 ## KiKit version
 
