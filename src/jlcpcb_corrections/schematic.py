@@ -17,6 +17,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from ._sexpr import children
 from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprF
 
 DEFAULT_LCSC_FIELDS = ("LCSC",)
@@ -132,14 +133,14 @@ class _Reader:
                     node=node,
                     correction_property=_property_node(node, self.correction_field),
                 )
-                for node in _children(tree, "symbol")
+                for node in children(tree, "symbol")
             ]
         return self.files[key]
 
     def walk(self, schematic_file: SchematicFile, sheet_path: str) -> None:
         for symbol in self.symbols[schematic_file.path]:
             self.instances.append(self._instance(symbol, sheet_path))
-        for sheet in _children(schematic_file.tree, "sheet"):
+        for sheet in children(schematic_file.tree, "sheet"):
             child_name = _properties(sheet).get("Sheetfile")
             sheet_uuid = _child_value(sheet, "uuid")
             if child_name is None or sheet_uuid is None:
@@ -209,9 +210,9 @@ def _instance_entry(
     Paths are matched in every project, as KiKit does; a later match wins.
     """
     found = None
-    for instances in _children(node, "instances"):
-        for project in _children(instances, "project"):
-            for path in _children(project, "path"):
+    for instances in children(node, "instances"):
+        for project in children(instances, "project"):
+            for path in children(project, "path"):
                 if _atom(path, 1) != sheet_path:
                     continue
                 found = (
@@ -226,7 +227,7 @@ def _properties(node: SExpr) -> Dict[str, str]:
     return {
         name: value
         for name, value in (
-            (_atom(prop, 1), _atom(prop, 2)) for prop in _children(node, "property")
+            (_atom(prop, 1), _atom(prop, 2)) for prop in children(node, "property")
         )
         if name is not None and value is not None
     }
@@ -234,7 +235,7 @@ def _properties(node: SExpr) -> Dict[str, str]:
 
 def _property_node(node: SExpr, name: str) -> Optional[SExpr]:
     found = None
-    for prop in _children(node, "property"):
+    for prop in children(node, "property"):
         if _atom(prop, 1) == name:
             found = prop
     return found
@@ -245,20 +246,9 @@ def _flag(node: SExpr, name: str, default: bool) -> bool:
     return default if value is None else value == "yes"
 
 
-def _children(node: SExpr, name: str) -> List[SExpr]:
-    return [
-        child
-        for child in node.items
-        if isinstance(child, SExpr)
-        and child.items
-        and isinstance(child.items[0], Atom)
-        and child.items[0].value == name
-    ]
-
-
 def _child_value(node: SExpr, name: str) -> Optional[str]:
     """The first atom of the first ``(name value …)`` child, or None."""
-    for child in _children(node, name):
+    for child in children(node, name):
         return _atom(child, 1)
     return None
 

@@ -26,6 +26,7 @@ import stat
 import tempfile
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from ._sexpr import children, tag
 from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprS
 from .resolve import SymbolGroup
 from .schematic import DEFAULT_LCSC_FIELDS, SchematicFile, SymbolNode
@@ -161,9 +162,9 @@ def _templates(
 
 def _template(node: SExpr, names: Sequence[str]) -> Optional[SExpr]:
     """The first hidden field named in ``names``, else the first hidden field."""
-    properties = _properties(node)
-    preferred = [p for name in names for p in properties if p.items[1] == name]
-    for prop in preferred + properties:
+    fields = _named_fields(node)
+    preferred = [p for name in names for p in fields if p.items[1] == name]
+    for prop in preferred + fields:
         if _hidden(prop):
             return prop
     return None
@@ -175,10 +176,9 @@ def _hidden(prop: SExpr) -> bool:
     KiCad 9 and later write ``(hide yes)`` in the property, KiCad 8 in its
     ``effects``, KiCad 7 a bare ``hide`` in ``effects``.
     """
-    effects = [i for i in prop.items if isinstance(i, SExpr) and _tag(i) == "effects"]
-    for holder in [prop] + effects:
+    for holder in [prop] + children(prop, "effects"):
         for item in holder.items[1:]:
-            if isinstance(item, SExpr) and _tag(item) == "hide":
+            if isinstance(item, SExpr) and tag(item) == "hide":
                 flag = item.items[1] if len(item.items) > 1 else None
                 return flag is None or flag == "yes"
             if isinstance(item, Atom) and holder is not prop:
@@ -195,7 +195,7 @@ def _add_property(node: SExpr, template: SExpr, name: str, text: str) -> SExpr:
     last = max(
         i
         for i, item in enumerate(node.items)
-        if isinstance(item, SExpr) and _tag(item) == "property"
+        if isinstance(item, SExpr) and tag(item) == "property"
     )
     node.items.insert(last + 1, added)
     return added
@@ -256,18 +256,10 @@ def _replace(path: Path, text: str) -> None:
         raise
 
 
-def _properties(node: SExpr) -> List[SExpr]:
-    """The node's fields that have a name."""
+def _named_fields(node: SExpr) -> List[SExpr]:
+    """The node's ``(property …)`` children that have a name."""
     return [
-        item
-        for item in node.items
-        if isinstance(item, SExpr)
-        and _tag(item) == "property"
-        and len(item.items) > 1
-        and isinstance(item.items[1], Atom)
+        prop
+        for prop in children(node, "property")
+        if len(prop.items) > 1 and isinstance(prop.items[1], Atom)
     ]
-
-
-def _tag(node: SExpr) -> Optional[str]:
-    head = node.items[0] if node.items else None
-    return head.value if isinstance(head, Atom) else None

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
+from ._sexpr import children
 from ._vendor.jlcfootprint import boardfile, geometry
 from ._vendor.jlcfootprint.geometry import Pad
 from ._vendor.kikit_sexpr import Atom, ParseError, SExpr, parseSexprF
@@ -92,9 +93,7 @@ def read_board(path: Path) -> List[BoardFootprint]:
     except (ParseError, UnicodeDecodeError) as error:
         raise BoardError(f"{path}: {error}") from error
     footprints: List[BoardFootprint] = []
-    for node in tree.items:
-        if not isinstance(node, SExpr) or _tag(node) != "footprint":
-            continue
+    for node in children(tree, "footprint"):
         # boardfile reads pads and courtyard but not the attributes; giving it each
         # node's own text keeps both readings of one footprint together.
         [parsed] = boardfile.parse_kicad_pcb_text(str(node))
@@ -175,13 +174,7 @@ def read_project(
     return project
 
 
-def _tag(node: SExpr) -> Optional[str]:
-    head = node.items[0] if node.items else None
-    return head.value if isinstance(head, Atom) else None
-
-
 def _attributes(footprint: SExpr) -> Set[str]:
-    for child in footprint.items:
-        if isinstance(child, SExpr) and _tag(child) == "attr":
-            return {a.value for a in child.items[1:] if isinstance(a, Atom)}
+    for attr in children(footprint, "attr"):
+        return {a.value for a in attr.items[1:] if isinstance(a, Atom)}
     return set()
